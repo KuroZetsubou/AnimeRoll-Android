@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kurozetsubou.animeroll.VideoPlayer
+import com.kurozetsubou.animeroll.tr
 import com.kurozetsubou.animeroll.ui.detail.DetailSheet
 import com.kurozetsubou.animeroll.ui.downloads.DownloadsScreen
 import com.kurozetsubou.animeroll.ui.home.HomeScreen
@@ -161,7 +162,7 @@ private fun BottomBar(state: AppState, onSelect: (Tab) -> Unit) {
                     Column(Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, null) { onSelect(t) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(t.icon(), null, tint = tint, modifier = Modifier.size(22.dp))
-                        Text(t.label, fontSize = 10.sp, color = tint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp), maxLines = 1)
+                        Text(tr(t.label), fontSize = 10.sp, color = tint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 3.dp), maxLines = 1)
                     }
                 }
             }

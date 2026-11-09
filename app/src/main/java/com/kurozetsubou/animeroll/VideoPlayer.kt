@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
- * ExoPlayer full screen with AnimeRoll controls; reports progress every 15 s (the NAS syncs AniList at 85%).
+ * ExoPlayer full screen with AnimeRoll controls; reports progress every 15 s (the server syncs AniList at 85%).
  * Behaviour (subtitles, resume, progress) is the same as before the restyle.
  */
 @Composable
@@ -61,7 +61,7 @@ fun VideoPlayer(req: PlayRequest, onProgress: (Double, Double?) -> Unit, onNext:
     // libass draws into the PlayerView's SubtitleView: without handing it over, ASS tracks are selected but never shown.
     val playerView = remember { PlayerView(context).apply { useController = false; setShutterBackgroundColor(android.graphics.Color.BLACK) } }
     val player = remember {
-        // WebVTT sidecars from the NAS: ExoPlayer keeps them in sync and shows overlapping lines.
+        // WebVTT sidecars from the server: ExoPlayer keeps them in sync and shows overlapping lines.
         val subtitles = req.subtitles
         val chosen = pickSubtitle(subtitles)
         val tracks = subtitles.map { s ->
@@ -156,10 +156,10 @@ fun VideoPlayer(req: PlayRequest, onProgress: (Double, Double?) -> Unit, onNext:
                 0.7f to Color.Transparent, 1f to Color.Black.copy(alpha = .8f)))) {
                 // Title top-left, subtitles top-right.
                 Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Chiudi", tint = Color.White) }
+                    IconButton(onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.close), tint = Color.White) }
                     Column(Modifier.weight(1f)) {
                         Text(req.series.title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Episodio ${req.episode.label}${req.episode.title?.let { " · $it" } ?: ""}${if (req.local) " · sul dispositivo" else ""}",
+                        Text(tr(R.string.episode_n, req.episode.label) + (req.episode.title?.let { " · $it" } ?: "") + (if (req.local) tr(R.string.on_device_suffix) else ""),
                             fontSize = 13.sp, color = AR.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (audioTracks.size > 1) AudioMenu(player, audioTracks) { touch() }
@@ -167,11 +167,11 @@ fun VideoPlayer(req: PlayRequest, onProgress: (Double, Double?) -> Unit, onNext:
                 }
                 // Centre: ⏪10 ▶ ⏩10
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundIcon(Icons.Default.Replay10, "Indietro 10 secondi", 56) { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch() }
-                    RoundIcon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pausa" else "Riproduci", 76, accent = true) {
+                    RoundIcon(Icons.Default.Replay10, tr(R.string.back_10), 56) { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch() }
+                    RoundIcon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) tr(R.string.pause) else tr(R.string.play), 76, accent = true) {
                         view.tick(); if (player.playWhenReady) player.pause() else player.play(); playing = player.playWhenReady; touch()
                     }
-                    RoundIcon(Icons.Default.Forward10, "Avanti 10 secondi", 56) { player.seekTo(player.currentPosition + 10_000); touch() }
+                    RoundIcon(Icons.Default.Forward10, tr(R.string.forward_10), 56) { player.seekTo(player.currentPosition + 10_000); touch() }
                 }
                 // Bottom: seek bar in accent.
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -188,7 +188,7 @@ fun VideoPlayer(req: PlayRequest, onProgress: (Double, Double?) -> Unit, onNext:
             }
         }
 
-        // "Salta sigla" at the start (jumps 85 s), "Prossimo episodio" card near the end.
+        // "Skip intro" at the start (jumps 85 s), "Next episode" card near the end.
         val glass = Brush.verticalGradient(listOf(Color.White.copy(alpha = .22f), Color.White.copy(alpha = .10f)))
         if (position < 150_000 && duration > 300_000) {
             Row(Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(start = 24.dp, bottom = if (controls) 96.dp else 28.dp)
@@ -196,7 +196,7 @@ fun VideoPlayer(req: PlayRequest, onProgress: (Double, Double?) -> Unit, onNext:
                 .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.FastForward, null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Salta sigla", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = AR.display, fontSize = 14.sp)
+                Text(tr(R.string.skip_intro), color = Color.White, fontWeight = FontWeight.Bold, fontFamily = AR.display, fontSize = 14.sp)
             }
         }
         val nxt = req.next
@@ -204,11 +204,11 @@ fun VideoPlayer(req: PlayRequest, onProgress: (Double, Double?) -> Unit, onNext:
             Row(Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 24.dp, bottom = if (controls) 96.dp else 28.dp)
                 .clip(AR.cardShape).background(glass).padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.padding(end = 12.dp)) {
-                    Text("Prossimo episodio", fontSize = 11.sp, color = AR.textSecondary)
+                    Text(tr(R.string.next_episode), fontSize = 11.sp, color = AR.textSecondary)
                     Text("E${nxt.label}${nxt.title?.let { " · $it" } ?: ""}", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 200.dp))
                 }
-                PrimaryButton("Avvia", null, small = true) { view.tick(); report(); onNext() }
+                PrimaryButton(tr(R.string.start), null, small = true) { view.tick(); report(); onNext() }
             }
         }
     }
@@ -225,7 +225,7 @@ private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 private fun audioLabel(f: androidx.media3.common.Format, index: Int): String {
     val lang = f.language?.takeIf { it != "und" }?.let { runCatching { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { c -> c.uppercase() } }.getOrNull() }
-    return f.label ?: lang ?: "Traccia ${index + 1}"
+    return f.label ?: lang ?: tr(R.string.track_n, index + 1)
 }
 
 /** Dub picker for episodes with several audio tracks; the choice is remembered for the next episodes. */
@@ -234,7 +234,7 @@ private fun AudioMenu(player: ExoPlayer, groups: List<Tracks.Group>, onUse: () -
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true; onUse() }) { Icon(Icons.Default.GraphicEq, "Lingua audio", tint = Color.White) }
+        IconButton({ open = true; onUse() }) { Icon(Icons.Default.GraphicEq, tr(R.string.audio_language), tint = Color.White) }
         DropdownMenu(open, { open = false }, Modifier.background(AR.surfaceStrong)) {
             groups.forEachIndexed { i, g ->
                 val f = g.getTrackFormat(0)
@@ -249,22 +249,22 @@ private fun AudioMenu(player: ExoPlayer, groups: List<Tracks.Group>, onUse: () -
     }
 }
 
-/** Subtitle picker: off, or one of the NAS tracks. */
+/** Subtitle picker: off, or one of the server tracks. */
 @Composable
 private fun SubtitleMenu(player: ExoPlayer, groups: List<Tracks.Group>, onUse: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true; onUse() }) { Icon(Icons.Default.ClosedCaption, "Sottotitoli", tint = Color.White) }
+        IconButton({ open = true; onUse() }) { Icon(Icons.Default.ClosedCaption, tr(R.string.subtitles), tint = Color.White) }
         DropdownMenu(open, { open = false }, Modifier.background(AR.surfaceStrong)) {
             val disabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-            DropdownMenuItem({ Text("Disattivati", fontWeight = if (disabled || groups.none { it.isSelected }) FontWeight.Bold else FontWeight.Normal) }, {
+            DropdownMenuItem({ Text(tr(R.string.off), fontWeight = if (disabled || groups.none { it.isSelected }) FontWeight.Bold else FontWeight.Normal) }, {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
                 open = false
             })
             groups.forEach { g ->
                 val f = g.getTrackFormat(0)
                 val selected = !disabled && g.isSelected
-                DropdownMenuItem({ Text(f.label ?: f.language ?: "Traccia", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }, {
+                DropdownMenuItem({ Text(f.label ?: f.language ?: tr(R.string.track), fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }, {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                         .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()

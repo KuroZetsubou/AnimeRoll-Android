@@ -12,6 +12,9 @@ import com.kurozetsubou.animeroll.Episode
 import com.kurozetsubou.animeroll.Home
 import com.kurozetsubou.animeroll.Media
 import com.kurozetsubou.animeroll.OfflineStore
+import com.kurozetsubou.animeroll.R
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.EntryUpdate
 import com.kurozetsubou.animeroll.Series
 import com.kurozetsubou.animeroll.Subtitle
 import com.kurozetsubou.animeroll.User
@@ -25,12 +28,14 @@ sealed interface Screen {
     data object Search : Screen
 }
 
-enum class Tab(val label: String) { Home("Home"), Explore("Esplora"), Library("Libreria"), Downloads("Download"), Profile("Profilo") }
+enum class Tab(@androidx.annotation.StringRes val label: Int) {
+    Home(R.string.tab_home), Explore(R.string.tab_explore), Library(R.string.tab_library), Downloads(R.string.tab_downloads), Profile(R.string.tab_profile)
+}
 
-/** Title page target: an AniList id, a NAS series id, or both. */
+/** Title page target: an AniList id, a server series id, or both. */
 data class DetailTarget(val aniListId: Int?, val seriesId: Int?)
 
-/** What the player shows: NAS stream or a file saved on the device. */
+/** What the player shows: server stream or a file saved on the device. */
 data class PlayRequest(
     val episode: Episode, val series: Series, val playlist: List<Episode>,
     val url: String, val resumeAt: Double?, val subtitles: List<Subtitle>, val local: Boolean,
@@ -50,6 +55,12 @@ class AppState(val api: Api, val offline: OfflineStore, val scope: CoroutineScop
     /** AniList media ids already in one of the user's lists (✓ Lista). */
     val inList = mutableStateListOf<Int>()
 
+    /** "Who's watching?" is showing (once per launch when the server has several profiles, or from Profile → Switch profile). */
+    var pickingProfile by mutableStateOf(false)
+    /** The picker was already answered in this launch (so a plain refresh does not ask again). */
+    var profilePicked = false
+    var pickerCancelable by mutableStateOf(false)
+
     var tab by mutableStateOf(Tab.Home)
     val stack = mutableStateListOf<Screen>()
     var detail by mutableStateOf<DetailTarget?>(null)
@@ -67,7 +78,7 @@ class AppState(val api: Api, val offline: OfflineStore, val scope: CoroutineScop
             .onSuccess { h -> home = h; homeError = null; isOffline = false; h.aniListWatching.forEach { if (it.media.id !in inList) inList.add(it.media.id) } }
             .onFailure { homeError = it.message; if (it is IOException) isOffline = true; if (it is ApiException && it.code == 401) { logout(); return@launch } }
         runCatching { api.library() }.onSuccess { library = it }
-        if (user?.aniListConnected == true) runCatching { api.aniListList("PLANNING") }.onSuccess { l ->
+        if (user?.hasTracker == true) runCatching { api.trackerList("PLANNING") }.onSuccess { l ->
             planning = l; l.forEach { if (it.media.id !in inList) inList.add(it.media.id) }
         }
     }
@@ -76,24 +87,24 @@ class AppState(val api: Api, val offline: OfflineStore, val scope: CoroutineScop
 
     /** "+ Lista": puts the title in the AniList "planning" list. */
     fun addToList(mediaId: Int?) {
-        if (mediaId == null) return toast("Titolo non collegato ad AniList")
-        if (user?.aniListConnected != true) return toast("Collega AniList dalle Impostazioni")
-        if (mediaId in inList) return toast("Già nella tua lista AniList")
+        if (mediaId == null) return toast(tr(R.string.toast_not_linked))
+        if (user?.hasTracker != true) return toast(tr(R.string.connect_list_profile))
+        if (mediaId in inList) return toast(tr(R.string.toast_already_in_list))
         scope.launch {
-            runCatching { api.setAniListStatus(mediaId, "PLANNING") }
-                .onSuccess { inList.add(mediaId); toast("Aggiunto a La mia lista"); runCatching { planning = api.aniListList("PLANNING") } }
+            runCatching { api.saveEntry(mediaId, EntryUpdate(status = "PLANNING")) }
+                .onSuccess { inList.add(mediaId); toast(tr(R.string.toast_added_to_list)); runCatching { planning = api.trackerList("PLANNING") } }
                 .onFailure { toast(it.message) }
         }
     }
 
-    /** Plays one episode: from the device when it is saved there, else from the NAS. */
+    /** Plays one episode: from the device when it is saved there, else from the server. */
     fun play(ep: Episode, series: Series, playlist: List<Episode>) = scope.launch {
         val saved = offline.item(ep.id)?.takeIf { offline.state(it).done }
         if (saved != null) {
             val f: File = offline.file(saved)
             var subs = offline.subtitles(ep.id)
             if (subs.isEmpty()) {
-                // Saved before subtitles were kept: fetch them now if the NAS answers (quickly), for this and the next plays.
+                // Saved before subtitles were kept: fetch them now if the server answers (quickly), for this and the next plays.
                 runCatching { kotlinx.coroutines.withTimeoutOrNull(3_000) { api.stream(ep.id).subtitles } }.getOrNull()
                     ?.takeIf { it.isNotEmpty() }?.let { offline.saveSubtitles(ep.id, it); subs = offline.subtitles(ep.id) }
             }
@@ -102,7 +113,7 @@ class AppState(val api: Api, val offline: OfflineStore, val scope: CoroutineScop
         }
         runCatching { api.stream(ep.id) }
             .onSuccess { playing = PlayRequest(ep, series, playlist, it.url, it.resumeAt, it.subtitles, local = false) }
-            .onFailure { toast(if (it is IOException) "NAS non raggiungibile" else it.message) }
+            .onFailure { toast(if (it is IOException) tr(R.string.server_unreachable) else it.message) }
     }
 
     /** Next episode to watch: the one in progress, else the first after the last one seen. */
@@ -122,17 +133,28 @@ class AppState(val api: Api, val offline: OfflineStore, val scope: CoroutineScop
         nextEpisode(eps)?.let { play(it, series, eps) } ?: openDetail(series.aniListId, series.id)
     }
 
-    /** Hero / Novità "Riproduci": plays from the NAS when the series is there, otherwise opens the detail. */
+    /** Hero / Novità "Play": plays from the server when the series is there, otherwise opens the detail. */
     fun playMedia(m: Media) = scope.launch {
         val s = library.firstOrNull { it.aniListId == m.id } ?: runCatching { api.seriesByAniList(m.id) }.getOrNull()
         if (s != null && s.episodeCount > 0) playSeries(s) else openDetail(m.id, null)
     }
 
-    /** "Esci" (or an expired token): forget the session and every cached screen. */
-    fun logout() {
+    private fun resetScreens() {
         stack.clear(); detail = null; playing = null; tab = Tab.Home; genre = null
         home = null; homeError = null; library = emptyList(); planning = emptyList(); inList.clear()
-        isOffline = false; user = null
+    }
+
+    /** "Sign out" (or an expired token): forget the session and every cached screen. */
+    fun logout() {
+        resetScreens()
+        isOffline = false; user = null; pickingProfile = false; profilePicked = false; pickerCancelable = false
         onSignedOut()
+    }
+
+    /** A profile was entered: the token is already stored; show that profile's own data. */
+    fun switchedTo(u: User) {
+        resetScreens()
+        user = u; api.cachedUser = u; isOffline = false
+        pickingProfile = false; profilePicked = true
     }
 }

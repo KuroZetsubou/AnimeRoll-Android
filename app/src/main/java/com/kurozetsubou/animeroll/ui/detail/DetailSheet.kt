@@ -1,5 +1,7 @@
 package com.kurozetsubou.animeroll.ui.detail
 
+import com.kurozetsubou.animeroll.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -97,7 +99,7 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
         }
         alId?.let { id ->
             media = runCatching { api.media(id) }.getOrNull()
-            if (state.user?.aniListConnected == true) entry = api.entry(id)
+            if (state.user?.hasTracker == true) entry = api.entry(id)
             if (series == null) series = state.library.firstOrNull { it.aniListId == id } ?: api.seriesByAniList(id)
         }
         loadEpisodes()
@@ -161,46 +163,46 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
                         media?.titleRomaji?.takeIf { it != title }?.let { Text(it, fontSize = 13.sp, color = AR.textSecondary, modifier = Modifier.padding(top = 4.dp)) }
                         MetaRow(media, series)
                         val alId = media?.id ?: series?.aniListId
-                        if (alId != null && (entry != null || state.user?.aniListConnected == true)) {
+                        if (alId != null && (entry != null || state.user?.hasTracker == true)) {
                             Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(AR.cardShape).background(AR.surface).clickable { showStatus = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Link, null, tint = AR.teal, modifier = Modifier.size(18.dp))
-                                Text(entry?.let { "AniList: guardati ${it.progress}/${media?.episodes ?: "?"} · ${alStatusLabel(it.status)}" } ?: "Aggiungi alla lista AniList",
+                                Text(entry?.let { tr(R.string.list_summary, it.progress, media?.episodes?.toString() ?: "?", listStatusLabel(it.status)) + (it.score?.takeIf { s -> s > 0 }?.let { s -> " · ★ ${s.toInt()}" } ?: "") } ?: tr(R.string.add_to_list),
                                     fontSize = 14.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
                                 Icon(Icons.Default.ChevronRight, null, tint = AR.textTertiary, modifier = Modifier.size(18.dp))
                             }
-                        } else if (state.user?.aniListConnected != true) Text("Collega AniList dal Profilo", fontSize = 13.sp, color = AR.textTertiary, modifier = Modifier.padding(bottom = 14.dp))
+                        } else if (state.user?.hasTracker != true) Text(tr(R.string.connect_list_profile), fontSize = 13.sp, color = AR.textTertiary, modifier = Modifier.padding(bottom = 14.dp))
                         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AR.accent, trackColor = AR.surface)
                         else if (next != null && series != null) {
                             val resume = (next.positionSeconds ?: 0.0) > 5 && !next.completed
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PrimaryButton(if (resume) "Riprendi E${next.label}" else "Guarda E${next.label}", Icons.Default.PlayArrow, Modifier.weight(1f)) { state.play(next, series!!, episodes) }
-                                SecondaryButton("Trova episodi", Icons.Default.Search) { showSources = true }
+                                PrimaryButton(if (resume) tr(R.string.resume_e, next.label) else tr(R.string.watch_e, next.label), Icons.Default.PlayArrow, Modifier.weight(1f)) { state.play(next, series!!, episodes) }
+                                SecondaryButton(tr(R.string.find_episodes), Icons.Default.Search) { showSources = true }
                             }
                         } else {
-                            Text("Non ancora sul NAS", fontSize = 14.sp, color = AR.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
-                            PrimaryButton("Trova episodi", Icons.Default.Search, Modifier.fillMaxWidth()) { showSources = true }
+                            Text(tr(R.string.not_on_server), fontSize = 14.sp, color = AR.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                            PrimaryButton(tr(R.string.find_episodes), Icons.Default.Search, Modifier.fillMaxWidth()) { showSources = true }
                         }
                         Description((media?.description ?: series?.description).stripHtml().trim())
-                        Segmented(listOf("Episodi", "Simili"), tab, Modifier.padding(top = 18.dp)) { tab = it }
+                        Segmented(listOf(tr(R.string.episodes), tr(R.string.similar)), tab, Modifier.padding(top = 18.dp)) { tab = it }
                     }
                 }
                 if (tab == 0) {
                     if (episodes.isEmpty() && !loading) item {
-                        Text("Nessun episodio sul NAS", color = AR.textTertiary, fontSize = 14.sp, textAlign = TextAlign.Center,
+                        Text(tr(R.string.no_episodes_server), color = AR.textTertiary, fontSize = 14.sp, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(AR.side))
                     }
                     if (episodes.isNotEmpty() && series != null) item {
                         Row(Modifier.fillMaxWidth().offset(y = (-48).dp).padding(horizontal = AR.side), horizontalArrangement = Arrangement.End) {
-                            SecondaryButton("Ripara serie", Icons.Default.Build, small = true, ghost = true) { confirmRepair = true }
+                            SecondaryButton(tr(R.string.repair_series), Icons.Default.Build, small = true, ghost = true) { confirmRepair = true }
                             Spacer(Modifier.width(8.dp))
-                            SecondaryButton("Modifica info", Icons.Default.Edit, small = true, ghost = true) { editingSeries = true }
+                            SecondaryButton(tr(R.string.edit_info), Icons.Default.Edit, small = true, ghost = true) { editingSeries = true }
                             Spacer(Modifier.width(8.dp))
-                            SecondaryButton("Sposta serie", Icons.Default.SwapHoriz, small = true, ghost = true) { moving = episodes }
+                            SecondaryButton(tr(R.string.move_series), Icons.Default.SwapHoriz, small = true, ghost = true) { moving = episodes }
                             Spacer(Modifier.width(8.dp))
-                            SecondaryButton("Elimina serie", Icons.Default.Delete, small = true, ghost = true) { confirmDeleteSeries = true }
+                            SecondaryButton(tr(R.string.delete_series), Icons.Default.Delete, small = true, ghost = true) { confirmDeleteSeries = true }
                             Spacer(Modifier.width(8.dp))
-                            SecondaryButton("Scarica tutti sul dispositivo", Icons.Default.Download, small = true, ghost = true) {
+                            SecondaryButton(tr(R.string.download_all_device), Icons.Default.Download, small = true, ghost = true) {
                                 episodes.filter { state.offline.item(it.id) == null }.forEach { startDeviceDownload(state, it, series!!) }
                             }
                         }
@@ -210,20 +212,20 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
                     // Posters wrap into rows of three; the sheet scrolls vertically.
                     val list = similar
                     if (list == null) item { Box(Modifier.fillMaxWidth().offset(y = (-40).dp).padding(AR.side), Alignment.Center) { CircularProgressIndicator(color = AR.accent) } }
-                    else if (list.isEmpty()) item { Text("Nessun titolo simile", color = AR.textTertiary, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(AR.side)) }
+                    else if (list.isEmpty()) item { Text(tr(R.string.no_similar), color = AR.textTertiary, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(AR.side)) }
                     else {
                         val related = list.filter { it.relation != null }
                         val rest = list.filter { it.relation == null }
-                        if (related.isNotEmpty()) item { Text("Stagioni e correlati", fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(horizontal = AR.side).padding(bottom = 10.dp)) }
+                        if (related.isNotEmpty()) item { Text(tr(R.string.seasons_related), fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(horizontal = AR.side).padding(bottom = 10.dp)) }
                         items(related.chunked(3), key = { row -> "r-" + row.first().let { "${it.aniListId}-${it.seriesId}" } }) { row -> SimilarRow(state, row) }
-                        if (rest.isNotEmpty()) item { Text("Simili", fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(horizontal = AR.side).padding(top = if (related.isEmpty()) 0.dp else 8.dp, bottom = 10.dp)) }
+                        if (rest.isNotEmpty()) item { Text(tr(R.string.similar), fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.fillMaxWidth().offset(y = (-40).dp).padding(horizontal = AR.side).padding(top = if (related.isEmpty()) 0.dp else 8.dp, bottom = 10.dp)) }
                         items(rest.chunked(3), key = { row -> "s-" + row.first().let { "${it.aniListId}-${it.seriesId}" } }) { row -> SimilarRow(state, row) }
                     }
                 }
             }
             // Back chevron top left (glass).
             Box(Modifier.align(Alignment.TopStart).padding(12.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f))
-                .clickable(onClick = onClose), Alignment.Center) { Icon(Icons.Default.ChevronLeft, "Indietro", Modifier.size(24.dp), tint = Color.White) }
+                .clickable(onClick = onClose), Alignment.Center) { Icon(Icons.Default.ChevronLeft, tr(R.string.back), Modifier.size(24.dp), tint = Color.White) }
         }
         // Left edge: drag right to close.
         Box(Modifier.fillMaxHeight().width(20.dp).draggable(rememberDraggableState { d -> scope.launch { offX.snapTo((offX.value + d).coerceAtLeast(0f)) } },
@@ -231,16 +233,10 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
     }
 
     if (showSources) SourcesSheet(api, title, media?.id ?: series?.aniListId, series?.id, onDownloads = { onClose(); state.tab = com.kurozetsubou.animeroll.ui.Tab.Downloads }) { showSources = false }
-    if (showStatus) AniListStatusSheet(entry?.status, entry?.progress ?: 0, media?.episodes, onProgress = { n ->
+    if (showStatus) {
         val id = media?.id ?: series?.aniListId
-        if (id != null) scope.launch { runCatching { api.setAniListProgress(id, n) }.onSuccess { entry = runCatching { api.entry(id) }.getOrNull() }.onFailure { state.toast(it.message) } }
-    }, onDismiss = { showStatus = false }) { st ->
-        showStatus = false
-        val id = media?.id ?: series?.aniListId
-        if (id != null) scope.launch {
-            runCatching { api.setAniListStatus(id, st) }.onSuccess {
-                entry = runCatching { api.entry(id) }.getOrNull(); if (id !in state.inList) state.inList.add(id); state.refresh()
-            }.onFailure { state.toast(it.message) }
+        if (id != null) ListStatusSheet(api, id, media?.episodes, entry, onDismiss = { showStatus = false }, onError = { state.toast(it) }) { e ->
+            entry = e; if (id !in state.inList) state.inList.add(id); state.refresh()
         }
     }
     moving?.let { eps ->
@@ -261,15 +257,15 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
         val parsed = number.replace(",", ".").toDoubleOrNull()
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Modifica numero") },
+            title = { Text(tr(R.string.edit_number)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(number, { number = it }, label = { Text("Numero") }, singleLine = true, shape = AR.cardShape,
+                    OutlinedTextField(number, { number = it }, label = { Text(tr(R.string.number)) }, singleLine = true, shape = AR.cardShape,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Contenuto extra", fontWeight = FontWeight.SemiBold)
-                            Text("Compare come EX$number e non conta per il progresso su AniList.", fontSize = 12.sp, color = AR.textTertiary)
+                            Text(tr(R.string.extra_content), fontWeight = FontWeight.SemiBold)
+                            Text(tr(R.string.extra_note, number), fontSize = 12.sp, color = AR.textTertiary)
                         }
                         Switch(extra, { extra = it })
                     }
@@ -279,50 +275,50 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
                 val n = parsed ?: return@TextButton
                 editing = null
                 scope.launch { runCatching { api.editEpisode(ep.id, n, extra) }.onSuccess { loadEpisodes() }.onFailure { state.toast(it.message) } }
-            }, enabled = parsed != null) { Text("Salva") } },
-            dismissButton = { TextButton({ editing = null }) { Text("Annulla") } },
+            }, enabled = parsed != null) { Text(tr(R.string.save)) } },
+            dismissButton = { TextButton({ editing = null }) { Text(tr(R.string.cancel)) } },
         )
     }
     episodeToDelete?.let { ep ->
         AlertDialog(
             onDismissRequest = { episodeToDelete = null },
-            title = { Text("Eliminare l'episodio dal NAS?") },
-            text = { Text("Il file e i sottotitoli dell'episodio ${ep.label} vengono cancellati dal NAS e liberano spazio. Per rivederlo dovrai scaricarlo di nuovo.") },
+            title = { Text(tr(R.string.delete_episode_q)) },
+            text = { Text(tr(R.string.delete_episode_note, ep.label)) },
             confirmButton = { TextButton({
                 episodeToDelete = null
                 scope.launch {
                     runCatching { api.deleteEpisode(ep.id) }
-                        .onSuccess { episodes = episodes.filter { it.id != ep.id }; if (episodes.isEmpty()) series = null; state.refresh(); state.toast("Episodio eliminato") }
+                        .onSuccess { episodes = episodes.filter { it.id != ep.id }; if (episodes.isEmpty()) series = null; state.refresh(); state.toast(tr(R.string.episode_deleted)) }
                         .onFailure { state.toast(it.message) }
                 }
-            }) { Text("Elimina", color = AR.danger) } },
-            dismissButton = { TextButton({ episodeToDelete = null }) { Text("Annulla") } },
+            }) { Text(tr(R.string.delete), color = AR.danger) } },
+            dismissButton = { TextButton({ episodeToDelete = null }) { Text(tr(R.string.cancel)) } },
             containerColor = AR.surfaceStrong,
         )
     }
     if (confirmDeleteSeries) AlertDialog(
         onDismissRequest = { confirmDeleteSeries = false },
-        title = { Text("Eliminare tutta la serie dal NAS?") },
-        text = { Text("Tutti gli episodi di “$title” vengono cancellati dal NAS. Questa azione non si può annullare.") },
+        title = { Text(tr(R.string.delete_series_q)) },
+        text = { Text(tr(R.string.delete_series_note, title)) },
         confirmButton = { TextButton({
             confirmDeleteSeries = false
             series?.let { s -> scope.launch {
                 runCatching { api.deleteSeries(s.id) }
-                    .onSuccess { episodes = emptyList(); series = null; state.refresh(); state.toast("Serie eliminata") }
+                    .onSuccess { episodes = emptyList(); series = null; state.refresh(); state.toast(tr(R.string.series_deleted)) }
                     .onFailure { state.toast(it.message) }
             } }
-        }) { Text("Elimina tutto", color = AR.danger) } },
-        dismissButton = { TextButton({ confirmDeleteSeries = false }) { Text("Annulla") } },
+        }) { Text(tr(R.string.delete_all), color = AR.danger) } },
+        dismissButton = { TextButton({ confirmDeleteSeries = false }) { Text(tr(R.string.cancel)) } },
         containerColor = AR.surfaceStrong,
     )
     if (confirmRepair) AlertDialog(
         onDismissRequest = { confirmRepair = false },
-        title = { Text("Riparare sul NAS?") },
-        text = { Text("Il NAS ricontrolla e riconverte tutti gli episodi di “$title”. Lo vedi in Download.") },
+        title = { Text(tr(R.string.repair_q)) },
+        text = { Text(tr(R.string.repair_note, title)) },
         confirmButton = { TextButton({ confirmRepair = false; series?.let { s -> scope.launch {
-            runCatching { api.repairSeries(s.id) }.onSuccess { state.toast("Riparazione in coda sul NAS") }.onFailure { state.toast(it.message) } } } }) {
-            Text("Ripara", color = AR.accent) } },
-        dismissButton = { TextButton({ confirmRepair = false }) { Text("Annulla") } },
+            runCatching { api.repairSeries(s.id) }.onSuccess { state.toast(tr(R.string.repair_queued)) }.onFailure { state.toast(it.message) } } } }) {
+            Text(tr(R.string.repair), color = AR.accent) } },
+        dismissButton = { TextButton({ confirmRepair = false }) { Text(tr(R.string.cancel)) } },
         containerColor = AR.surfaceStrong,
     )
 }
@@ -344,49 +340,68 @@ private fun MetaRow(media: Media?, series: Series?) {
     Row(Modifier.padding(top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val parts = listOfNotNull(
             (media?.year ?: series?.year)?.toString(), (media?.genres?.takeIf { it.isNotEmpty() } ?: series?.genreList)?.take(3)?.joinToString(" · ")?.ifBlank { null },
-            (media?.episodes ?: series?.totalEpisodes)?.let { "$it episodi" }, media?.averageScore?.let { "★ $it%" },
+            (media?.episodes ?: series?.totalEpisodes)?.let { tr(R.string.n_episodes, it) }, media?.averageScore?.let { "★ $it%" },
         )
         Text(parts.joinToString(" · "), fontSize = 13.sp, color = AR.textSecondary, modifier = Modifier.weight(1f, false))
-        if ((series?.episodeCount ?: 0) > 0) Badge("Sul NAS")
+        if ((series?.episodeCount ?: 0) > 0) Badge(tr(R.string.on_server))
     }
     val at = media?.nextAiringAt
     val ep = media?.nextAiringEpisode
     if (at != null && ep != null) {
-        val f = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.ITALIAN)
-        Text("Prossimo episodio (E$ep): ${f.format(java.util.Date(at * 1000))}", fontSize = 13.sp, color = AR.teal,
+        val f = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault())
+        Text(tr(R.string.next_airing, ep, f.format(java.util.Date(at * 1000))), fontSize = 13.sp, color = AR.teal,
             modifier = Modifier.padding(bottom = 10.dp))
     }
 }
 
-private fun alStatusLabel(s: String) = when (s) {
-    "CURRENT" -> "In corso"; "PLANNING" -> "Pianificato"; "COMPLETED" -> "Completato"; "PAUSED" -> "In pausa"; "DROPPED" -> "Abbandonato"; else -> s
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+/** Status, episodes watched and rating of one title, on the list in use (AniList or MyAnimeList). */
 @Composable
-private fun AniListStatusSheet(current: String?, progress: Int, total: Int?, onProgress: (Int) -> Unit, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    var count by remember { mutableIntStateOf(progress) }
-    ModalBottomSheet(onDismiss, containerColor = AR.surfaceStrong, shape = AR.sheetShape) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-            Text("Stato su AniList", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.padding(bottom = 8.dp))
-            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Episodi guardati", fontSize = 16.sp)
-                    total?.let { Text("su $it", fontSize = 12.sp, color = AR.textTertiary) }
-                }
-                IconButton({ if (count > 0) { count--; onProgress(count) } }) { Icon(Icons.Default.Remove, "Uno in meno") }
-                Text("$count", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center)
-                IconButton({ if (count < (total ?: 9999)) { count++; onProgress(count) } }) { Icon(Icons.Default.Add, "Uno in più") }
+private fun ListStatusSheet(api: Api, mediaId: Int, total: Int?, entry: Entry?, onDismiss: () -> Unit, onError: (String?) -> Unit, onSaved: (Entry?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var cur by remember { mutableStateOf(entry) }
+    var busy by remember { mutableStateOf(false) }
+    val progress = cur?.progress ?: 0
+    fun save(u: EntryUpdate) {
+        busy = true
+        scope.launch {
+            runCatching { api.saveEntry(mediaId, u); api.entry(mediaId) }
+                .onSuccess { cur = it; onSaved(it) }
+                .onFailure { onError(if ((it as? ApiException)?.code == 409) tr(R.string.connect_list_profile) else it.message); onDismiss() }
+            busy = false
+        }
+    }
+    com.kurozetsubou.animeroll.ui.profiles.Sheet(tr(R.string.list_status), onDismiss) {
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr(R.string.episodes_watched), fontSize = 16.sp)
+                total?.let { Text(tr(R.string.of_n, it), fontSize = 12.sp, color = AR.textTertiary) }
+            }
+            IconButton({ save(EntryUpdate(progress = progress - 1)) }, enabled = !busy && progress > 0) { Icon(Icons.Default.Remove, tr(R.string.one_less)) }
+            Text("$progress", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 32.dp), textAlign = TextAlign.Center)
+            IconButton({ save(EntryUpdate(progress = progress + 1)) }, enabled = !busy && progress < (total ?: 9999)) { Icon(Icons.Default.Add, tr(R.string.one_more)) }
+        }
+        HorizontalDivider(color = AR.hairline)
+        LIST_STATUSES.forEach { st ->
+            Row(Modifier.fillMaxWidth().height(50.dp).clickable(enabled = !busy) { save(EntryUpdate(status = st)) }, verticalAlignment = Alignment.CenterVertically) {
+                Text(listStatusLabel(st), fontSize = 16.sp, modifier = Modifier.weight(1f))
+                if (st == cur?.status) Icon(Icons.Default.Check, null, tint = AR.accent)
             }
             HorizontalDivider(color = AR.hairline)
-            listOf("CURRENT", "PLANNING", "COMPLETED", "PAUSED", "DROPPED").forEach { st ->
-                Row(Modifier.fillMaxWidth().height(50.dp).clickable { onPick(st) }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(alStatusLabel(st), fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    if (st == current) Icon(Icons.Default.Check, null, tint = AR.accent)
+        }
+        Text(tr(R.string.your_rating), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        val score = Math.round(cur?.score ?: 0.0).toInt()
+        (1..10).chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { n ->
+                    Box(Modifier.weight(1f).height(42.dp).clip(AR.chipShape).background(if (n == score) AR.accent else AR.surface)
+                        .clickable(enabled = !busy && cur != null) { save(EntryUpdate(score = n)) }, Alignment.Center) {
+                        Text("$n", fontWeight = FontWeight.Bold, color = if (n == score) AR.onAccent else if (cur == null) AR.textTertiary else Color.White)
+                    }
                 }
-                HorizontalDivider(color = AR.hairline)
             }
         }
+        if (score > 0) SecondaryButton(tr(R.string.remove_rating), null, small = true, ghost = true) { if (!busy) save(EntryUpdate(score = 0)) }
+        if (cur == null) Text(tr(R.string.rating_hint), fontSize = 12.sp, color = AR.textTertiary)
     }
 }
 
@@ -396,7 +411,7 @@ private fun Description(text: String) {
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 18.dp).animateContentSize(AR.motion()).clickable { expanded = !expanded }) {
         Text(text, fontSize = 14.sp, lineHeight = 21.sp, color = AR.textSecondary, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-        if (!expanded) Text("altro", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AR.textSecondary)
+        if (!expanded) Text(tr(R.string.more_text), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AR.textSecondary)
     }
 }
 
@@ -407,10 +422,10 @@ private fun DeviceDownloadButton(state: AppState, ep: Episode, series: Series, t
     val item = state.offline.item(ep.id)
     val st = remember(item, tick) { item?.let { state.offline.state(it) } }
     val label = when {
-        item == null -> "Scarica E${ep.label}"
-        st?.done == true -> "E${ep.label} sul dispositivo"
-        st?.failed == true -> "Download non riuscito"
-        else -> "Scarico E${ep.label}… ${((st?.progress ?: 0f) * 100).toInt()}%"
+        item == null -> tr(R.string.download_e, ep.label)
+        st?.done == true -> tr(R.string.e_on_device, ep.label)
+        st?.failed == true -> tr(R.string.download_failed)
+        else -> tr(R.string.downloading_e, ep.label, ((st?.progress ?: 0f) * 100).toInt())
     }
     SecondaryButton(label, if (st?.done == true) Icons.Default.DownloadDone else Icons.Default.Download, Modifier.fillMaxWidth(),
         progress = st?.takeIf { !it.done && !it.failed }?.progress) {
@@ -424,7 +439,7 @@ fun startDeviceDownload(state: AppState, ep: Episode, series: Series) = state.sc
         val info = state.api.stream(ep.id)
         state.offline.download(info.downloadUrl, ep, series)
         state.offline.saveSubtitles(ep.id, info.subtitles)
-    }.onSuccess { state.toast("Download sul dispositivo avviato") }.onFailure { state.toast(it.message) }
+    }.onSuccess { state.toast(tr(R.string.device_download_started)) }.onFailure { state.toast(it.message) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -446,7 +461,7 @@ private fun EpisodeRow(state: AppState, ep: Episode, series: Series, all: List<E
                 else Text(ep.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, color = AR.textSecondary)
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(ep.title ?: "Episodio ${ep.label}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ep.title ?: tr(R.string.episode_n, ep.label), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(ep.durationSeconds?.let { "${(it / 60).toInt()} min" }, ep.sizeBytes?.takeIf { it > 0 }?.fileSize(), ep.source?.replaceFirstChar { c -> c.uppercase() })
                 Text(meta.joinToString(" · "), fontSize = 12.sp, color = AR.textTertiary)
                 if (p > 0f && !ep.completed) LinearProgressIndicator({ p.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp).clip(CircleShape),
@@ -456,27 +471,27 @@ private fun EpisodeRow(state: AppState, ep: Episode, series: Series, all: List<E
                 if (item == null) { view.tick(); startDeviceDownload(state, ep, series) } else menu = true
             }, Alignment.Center) {
                 when {
-                    item == null -> Icon(Icons.Default.Download, "Scarica sul dispositivo", tint = Color.White)
-                    st?.done == true -> Icon(Icons.Default.DownloadDone, "Sul dispositivo", tint = AR.accent)
-                    st?.failed == true -> Icon(Icons.Default.ErrorOutline, "Non riuscito", tint = AR.danger)
+                    item == null -> Icon(Icons.Default.Download, tr(R.string.download_to_device), tint = Color.White)
+                    st?.done == true -> Icon(Icons.Default.DownloadDone, tr(R.string.on_device), tint = AR.accent)
+                    st?.failed == true -> Icon(Icons.Default.ErrorOutline, tr(R.string.failed), tint = AR.danger)
                     else -> CircularProgressIndicator({ st?.progress ?: 0f }, Modifier.size(24.dp), color = AR.accent, strokeWidth = 2.5.dp, trackColor = AR.surfaceStrong)
                 }
             }
         }
         HorizontalDivider(Modifier.align(Alignment.BottomCenter).padding(horizontal = AR.side), color = AR.hairline)
         DropdownMenu(menu, { menu = false }, Modifier.background(AR.surfaceStrong)) {
-            DropdownMenuItem({ Text("Ripara sul NAS") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = {
+            DropdownMenuItem({ Text(tr(R.string.repair_on_server)) }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = {
                 menu = false
-                state.scope.launch { runCatching { state.api.repairEpisode(ep.id) }.onSuccess { state.toast("Riparazione in coda sul NAS") }.onFailure { state.toast(it.message) } }
+                state.scope.launch { runCatching { state.api.repairEpisode(ep.id) }.onSuccess { state.toast(tr(R.string.repair_queued)) }.onFailure { state.toast(it.message) } }
             })
-            DropdownMenuItem({ Text("Apri con…") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }, onClick = {
+            DropdownMenuItem({ Text(tr(R.string.open_with)) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }, onClick = {
                 menu = false
                 if (item != null && st?.done == true) state.offline.openWith(item)
                 else state.scope.launch { runCatching { openUrlWith(context, state.api.stream(ep.id).url) }.onFailure { state.toast(it.message) } }
             })
-            DropdownMenuItem({ Text("Modifica numero…") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
-            DropdownMenuItem({ Text("Elimina dal NAS…", color = AR.danger) }, leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = AR.danger) }, onClick = { menu = false; onDelete() })
-            if (item != null) DropdownMenuItem({ Text("Elimina dal dispositivo") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = {
+            DropdownMenuItem({ Text(tr(R.string.edit_number_menu)) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onEdit() })
+            DropdownMenuItem({ Text(tr(R.string.delete_from_server), color = AR.danger) }, leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = AR.danger) }, onClick = { menu = false; onDelete() })
+            if (item != null) DropdownMenuItem({ Text(tr(R.string.delete_from_device)) }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = {
                 menu = false; state.offline.delete(item)
             })
         }
@@ -493,7 +508,7 @@ private fun SimilarRow(state: AppState, row: List<Similar>) {
     }
 }
 
-/** AniList's recommendations; titles we already have on the NAS open their NAS page. */
+/** AniList's recommendations; titles we already have on the server open their server page. */
 private suspend fun similarTitles(state: AppState, aniListId: Int?): List<Similar> {
     if (aniListId == null) return emptyList()
     val rec = runCatching { state.api.recommendations(aniListId) }.getOrDefault(emptyList())
@@ -507,7 +522,7 @@ private suspend fun similarTitles(state: AppState, aniListId: Int?): List<Simila
 }
 
 
-/** "Sposta in un'altra serie": pick the right AniList title (e.g. the correct season); files, subtitles and progress follow. */
+/** "Move to another series": pick the right AniList title (e.g. the correct season); files, subtitles and progress follow. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoveSheet(api: Api, eps: List<Episode>, fromTitle: String, onDismiss: () -> Unit, onDone: (Int) -> Unit) {
@@ -525,11 +540,11 @@ private fun MoveSheet(api: Api, eps: List<Episode>, fromTitle: String, onDismiss
     val shift = offset.replace(",", ".").toDoubleOrNull() ?: 0.0
     ModalBottomSheet(onDismiss, containerColor = AR.surfaceStrong, shape = AR.sheetShape) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxHeight(0.85f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Sposta in un'altra serie", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
-            Text("Sposti ${if (eps.size == 1) "l'episodio ${eps[0].label}" else "${eps.size} episodi"} di «$fromTitle». Il file, i sottotitoli e i progressi vanno con loro.", fontSize = 13.sp, color = AR.textSecondary)
+            Text(tr(R.string.move_to_other), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
+            Text(if (eps.size == 1) tr(R.string.moving_what_one, eps[0].label, fromTitle) else tr(R.string.moving_what_many, eps.size, fromTitle), fontSize = 13.sp, color = AR.textSecondary)
             val p = picked
             if (p == null) {
-                OutlinedTextField(query, { query = it }, label = { Text("Cerca la serie giusta su AniList") }, singleLine = true, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(query, { query = it }, label = { Text(tr(R.string.move_search)) }, singleLine = true, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
                 results.forEach { m ->
                     Column(Modifier.fillMaxWidth().clickable { picked = m }.padding(vertical = 10.dp)) {
                         Text(m.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -539,25 +554,25 @@ private fun MoveSheet(api: Api, eps: List<Episode>, fromTitle: String, onDismiss
                 }
             } else {
                 Text(p.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(offset, { offset = it }, label = { Text("Cambia il numero degli episodi di") }, singleLine = true, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
-                Text("Esempio: se l'episodio 13 qui è il primo della nuova serie, metti -12." +
-                    (if (eps.size == 1) " L'episodio ${eps[0].label} diventerà il ${(eps[0].number + shift).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }}." else ""),
+                OutlinedTextField(offset, { offset = it }, label = { Text(tr(R.string.move_shift)) }, singleLine = true, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.move_example) +
+                    (if (eps.size == 1) " " + tr(R.string.becomes, eps[0].label, (eps[0].number + shift).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }) else ""),
                     fontSize = 12.sp, color = AR.textTertiary)
                 error?.let { Text(it, color = AR.danger, fontSize = 13.sp) }
-                PrimaryButton(if (busy) "Spostamento…" else "Sposta in «${p.title}»", null, Modifier.fillMaxWidth(), enabled = !busy) {
+                PrimaryButton(if (busy) tr(R.string.moving) else tr(R.string.move_to_title, p.title), null, Modifier.fillMaxWidth(), enabled = !busy) {
                     busy = true; error = null
                     scope.launch {
                         runCatching { api.moveEpisodes(eps.map { it.id }, p.id, shift) }
                             .onSuccess { onDone(it.seriesId) }.onFailure { error = it.message; busy = false }
                     }
                 }
-                SecondaryButton("Scegli un'altra serie", null, Modifier.fillMaxWidth(), ghost = true) { picked = null }
+                SecondaryButton(tr(R.string.choose_other), null, Modifier.fillMaxWidth(), ghost = true) { picked = null }
             }
         }
     }
 }
 
-/** "Modifica info": fixes title, description, poster, banner and AniList link; "Aggiorna da AniList" re-reads them. */
+/** "Edit info": fixes title, description, poster, banner and AniList link; "Aggiorna da AniList" re-reads them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSeriesSheet(api: Api, s: Series, onDismiss: () -> Unit, onDone: (Series, Boolean) -> Unit) {
@@ -582,17 +597,17 @@ private fun EditSeriesSheet(api: Api, s: Series, onDismiss: () -> Unit, onDone: 
     }
     ModalBottomSheet(onDismiss, containerColor = AR.surfaceStrong, shape = AR.sheetShape) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxHeight(0.9f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Modifica info", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
-            OutlinedTextField(title, { title = it }, label = { Text("Titolo") }, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(alId, { alId = it }, label = { Text("ID AniList (vuoto = nessun collegamento)") }, singleLine = true, shape = AR.cardShape,
+            Text(tr(R.string.edit_info), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
+            OutlinedTextField(title, { title = it }, label = { Text(tr(R.string.title)) }, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(alId, { alId = it }, label = { Text(tr(R.string.anilist_id_hint)) }, singleLine = true, shape = AR.cardShape,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(poster, { poster = it }, label = { Text("Indirizzo del poster") }, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(banner, { banner = it }, label = { Text("Indirizzo del banner") }, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(desc, { desc = it }, label = { Text("Descrizione") }, minLines = 3, maxLines = 8, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(poster, { poster = it }, label = { Text(tr(R.string.poster_url)) }, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(banner, { banner = it }, label = { Text(tr(R.string.banner_url)) }, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(desc, { desc = it }, label = { Text(tr(R.string.description)) }, minLines = 3, maxLines = 8, shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
             err?.let { Text(it, color = AR.danger, fontSize = 13.sp) }
-            PrimaryButton("Salva", Icons.Default.Check, Modifier.fillMaxWidth()) { if (!busy && title.isNotBlank() && newId != null) save(false) }
-            SecondaryButton("Salva e aggiorna da AniList", Icons.Default.Refresh, Modifier.fillMaxWidth()) { if (!busy && (newId ?: 0) > 0) save(true) }
-            Text("«Aggiorna da AniList» sostituisce titolo, descrizione, immagini, episodi, generi e anno con quelli di AniList.", fontSize = 12.sp, color = AR.textTertiary)
+            PrimaryButton(tr(R.string.save), Icons.Default.Check, Modifier.fillMaxWidth()) { if (!busy && title.isNotBlank() && newId != null) save(false) }
+            SecondaryButton(tr(R.string.save_refresh), Icons.Default.Refresh, Modifier.fillMaxWidth()) { if (!busy && (newId ?: 0) > 0) save(true) }
+            Text(tr(R.string.refresh_note), fontSize = 12.sp, color = AR.textTertiary)
         }
     }
 }

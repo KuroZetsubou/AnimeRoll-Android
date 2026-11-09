@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.search
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,7 +40,7 @@ import com.kurozetsubou.animeroll.ui.components.Thumb
 import com.kurozetsubou.animeroll.ui.theme.AR
 import kotlinx.coroutines.delay
 
-/** Cerca: results as you type (300 ms debounce); NAS series first, then AniList. */
+/** Cerca: results as you type (300 ms debounce); server series first, then AniList. */
 @Composable
 fun SearchScreen(state: AppState) {
     var q by rememberSaveableQuery()
@@ -66,30 +69,30 @@ fun SearchScreen(state: AppState) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.statusBarsPadding().padding(start = 4.dp, end = AR.side, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ state.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+            IconButton({ state.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.back)) }
             Row(Modifier.weight(1f).clip(AR.buttonShape).background(AR.surfaceStrong).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Search, null, tint = AR.textSecondary, modifier = Modifier.size(20.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    if (q.isEmpty()) Text("Cerca serie, film, generi", color = AR.textSecondary, fontSize = 16.sp)
+                    if (q.isEmpty()) Text(tr(R.string.search_hint), color = AR.textSecondary, fontSize = 16.sp)
                     BasicTextField(q, { q = it }, singleLine = true, cursorBrush = SolidColor(AR.accent),
                         textStyle = TextStyle(color = Color.White, fontSize = 16.sp), modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 }
-                if (q.isNotEmpty()) Icon(Icons.Default.Close, "Cancella", tint = AR.textSecondary, modifier = Modifier.size(20.dp).clickable { q = "" })
+                if (q.isNotEmpty()) Icon(Icons.Default.Close, tr(R.string.clear), tint = AR.textSecondary, modifier = Modifier.size(20.dp).clickable { q = "" })
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = AR.accent, trackColor = Color.Transparent)
 
         if (q.isBlank()) {
             LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-                item { Text("Di tendenza", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = AR.side, vertical = 8.dp)) }
+                item { Text(tr(R.string.trending), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = AR.side, vertical = 8.dp)) }
                 items(trending, key = { it.id }) { m ->
                     Row(Modifier.fillMaxWidth().clickable { open(m.id, null) }.padding(horizontal = AR.side, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Thumb(m.bannerUrl ?: m.coverUrl, Modifier.width(140.dp))
                         Text(m.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                        Icon(Icons.Default.PlayCircleOutline, "Apri", Modifier.size(32.dp), tint = Color.White)
+                        Icon(Icons.Default.PlayCircleOutline, tr(R.string.open), Modifier.size(32.dp), tint = Color.White)
                     }
                 }
             }
@@ -98,12 +101,12 @@ fun SearchScreen(state: AppState) {
             val alOnly = al.filter { it.id !in nasIds }
             LazyVerticalGrid(GridCells.Fixed(3), contentPadding = PaddingValues(AR.side),
                 horizontalArrangement = Arrangement.spacedBy(AR.posterGap), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (nas.isNotEmpty()) item(span = { GridItemSpan(3) }) { Header("Sul tuo NAS") }
+                if (nas.isNotEmpty()) item(span = { GridItemSpan(3) }) { Header(tr(R.string.on_your_server)) }
                 items(nas, key = { "n${it.id}" }) { s -> Poster(s.title, s.posterUrl, "${s.episodeCount} ep", width = null) { open(s.aniListId, s.id) } }
-                if (alOnly.isNotEmpty()) item(span = { GridItemSpan(3) }) { Header("Su AniList") }
+                if (alOnly.isNotEmpty()) item(span = { GridItemSpan(3) }) { Header(tr(R.string.on_anilist)) }
                 items(alOnly, key = { "a${it.id}" }) { m -> Poster(m.title, m.coverUrl, width = null) { open(m.id, null) } }
                 if (!busy && nas.isEmpty() && alOnly.isEmpty()) item(span = { GridItemSpan(3) }) {
-                    Text("Nessun risultato per “$q”.", color = AR.textSecondary, modifier = Modifier.padding(top = 24.dp))
+                    Text(tr(R.string.no_results_for, q), color = AR.textSecondary, modifier = Modifier.padding(top = 24.dp))
                 }
             }
         }

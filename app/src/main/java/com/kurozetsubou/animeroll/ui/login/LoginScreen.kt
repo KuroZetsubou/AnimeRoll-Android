@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.login
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -42,7 +45,7 @@ fun LoginScreen(api: Api, onOffline: (() -> Unit)? = null, onLogin: (User) -> Un
     fun run(block: suspend () -> AuthResponse) = scope.launch {
         error = null; busy = true
         api.baseUrl = server
-        runCatching { block() }.onSuccess { onLogin(it.user) }.onFailure { error = it.message ?: "Errore di connessione" }
+        runCatching { block() }.onSuccess { onLogin(it.user) }.onFailure { error = it.message ?: tr(R.string.err_connection) }
         busy = false
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -57,21 +60,21 @@ fun LoginScreen(api: Api, onOffline: (() -> Unit)? = null, onLogin: (User) -> Un
                 Text("Anime", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, letterSpacing = (-1).sp)
                 Text("Roll", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, letterSpacing = (-1).sp, color = AR.accent)
             }
-            Text("Il tuo catalogo anime sul NAS", color = AR.textSecondary, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp))
-            OutlinedTextField(server, { server = it }, label = { Text("Indirizzo NAS") }, singleLine = true, colors = fieldColors,
+            Text(tr(R.string.tagline), color = AR.textSecondary, fontSize = 16.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp))
+            OutlinedTextField(server, { server = it }, label = { Text(tr(R.string.server_address)) }, singleLine = true, colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next), shape = AR.cardShape, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, colors = fieldColors,
+            OutlinedTextField(username, { username = it }, label = { Text(tr(R.string.username)) }, singleLine = true, colors = fieldColors,
                 shape = AR.cardShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, colors = fieldColors,
+            OutlinedTextField(password, { password = it }, label = { Text(tr(R.string.password)) }, singleLine = true, colors = fieldColors,
                 visualTransformation = PasswordVisualTransformation(),
                 shape = AR.cardShape, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
-            PrimaryButton(if (busy) "Accesso…" else "Accedi", null, Modifier.fillMaxWidth().height(52.dp),
+            PrimaryButton(if (busy) tr(R.string.signing_in) else tr(R.string.sign_in), null, Modifier.fillMaxWidth().height(52.dp),
                 enabled = !busy && username.isNotBlank() && password.isNotBlank()) { run { api.login(username, password) } }
-            SecondaryButton("Accedi con passkey", Icons.Default.Key, Modifier.fillMaxWidth().height(52.dp), ghost = true) {
+            SecondaryButton(tr(R.string.sign_in_passkey), Icons.Default.Key, Modifier.fillMaxWidth().height(52.dp), ghost = true) {
                 if (!busy) run { api.passkeyLogin(activity, username.ifBlank { null }) }
             }
-            onOffline?.let { SecondaryButton("Guarda i download offline", Icons.Default.Key, Modifier.fillMaxWidth().height(52.dp), ghost = true) { it() } }
+            onOffline?.let { SecondaryButton(tr(R.string.watch_offline), Icons.Default.Key, Modifier.fillMaxWidth().height(52.dp), ghost = true) { it() } }
             error?.let { Text(it, color = AR.danger) }
         }
     }

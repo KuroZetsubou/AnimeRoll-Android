@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.explore
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +34,7 @@ import com.kurozetsubou.animeroll.ui.components.*
 import com.kurozetsubou.animeroll.ui.theme.AR
 import java.util.Calendar
 
-private val SEASONS = listOf("Inverno" to "WINTER", "Primavera" to "SPRING", "Estate" to "SUMMER", "Autunno" to "FALL")
+private fun seasons() = listOf(tr(R.string.season_winter) to "WINTER", tr(R.string.season_spring) to "SPRING", tr(R.string.season_summer) to "SUMMER", tr(R.string.season_fall) to "FALL")
 private val GENRES = listOf("Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mecha", "Music", "Mystery", "Psychological",
     "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller")
 
@@ -50,12 +53,12 @@ fun ExploreScreen(state: AppState) {
     var items by remember { mutableStateOf<List<Media>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var picker by remember { mutableStateOf(false) }
-    val label = "${SEASONS[seasonIdx].first} $year"
+    val label = "${seasons()[seasonIdx].first} $year"
     val isNow = seasonIdx == now.first && year == now.second
 
     LaunchedEffect(seasonIdx, year, genre) {
         items = null; error = null
-        runCatching { state.api.browse(SEASONS[seasonIdx].second, year, genre) }.onSuccess { items = it }.onFailure { error = it.message; items = emptyList() }
+        runCatching { state.api.browse(seasons()[seasonIdx].second, year, genre) }.onSuccess { items = it }.onFailure { error = it.message; items = emptyList() }
     }
     val nasIds = remember(state.library) { state.library.mapNotNull { it.aniListId }.toSet() }
 
@@ -64,23 +67,23 @@ fun ExploreScreen(state: AppState) {
             horizontalArrangement = Arrangement.spacedBy(AR.posterGap), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             item(span = { GridItemSpan(3) }) {
                 Column(Modifier.statusBarsPadding().padding(top = 16.dp)) {
-                    ScreenTitle("Esplora")
-                    Text("Stagioni da AniList", fontSize = 13.sp, color = AR.textTertiary, modifier = Modifier.padding(top = 4.dp))
+                    ScreenTitle(tr(R.string.explore))
+                    Text(tr(R.string.seasons_from), fontSize = 13.sp, color = AR.textTertiary, modifier = Modifier.padding(top = 4.dp))
                     Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(52.dp).clip(AR.chipShape).background(AR.surface)
                         .border(1.dp, AR.borderStrong, AR.chipShape).clickable { picker = true }.padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.CalendarMonth, null, tint = AR.accent, modifier = Modifier.size(20.dp))
                         Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        if (isNow) Badge("In corso", color = AR.teal)
+                        if (isNow) Badge(tr(R.string.airing), color = AR.teal)
                         Icon(Icons.Default.KeyboardArrowDown, null, tint = AR.textSecondary, modifier = Modifier.padding(start = 8.dp))
                     }
                     Row(Modifier.padding(top = 12.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ArChip("Tutti", selected = genre == null, small = true) { genre = null }
+                        ArChip(tr(R.string.all), selected = genre == null, small = true) { genre = null }
                         GENRES.forEach { g -> ArChip(g, selected = genre == g, small = true) { genre = g } }
                     }
                     Row(Modifier.padding(top = 24.dp, bottom = 4.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         Text(label, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display, modifier = Modifier.weight(1f))
-                        items?.let { Text("${it.size} titoli", fontSize = 13.sp, color = AR.textTertiary) }
+                        items?.let { Text(tr(R.string.n_titles, it.size), fontSize = 13.sp, color = AR.textTertiary) }
                     }
                 }
             }
@@ -88,10 +91,10 @@ fun ExploreScreen(state: AppState) {
             when {
                 list == null -> item(span = { GridItemSpan(3) }) { Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator(color = AR.accent) } }
                 list.isEmpty() -> item(span = { GridItemSpan(3) }) {
-                    EmptyState(Icons.Default.EventBusy, error ?: "Nessun titolo", "Nessun titolo di questa stagione" + (genre?.let { " per “$it”" } ?: ""))
+                    EmptyState(Icons.Default.EventBusy, error ?: tr(R.string.no_titles), genre?.let { tr(R.string.no_titles_genre, it) } ?: tr(R.string.no_titles_season))
                 }
                 else -> items(list, key = { it.id }) { m ->
-                    Poster(m.title, m.coverUrl, badge = if (m.id in nasIds) "NAS" else null, width = null,
+                    Poster(m.title, m.coverUrl, badge = if (m.id in nasIds) tr(R.string.badge_server) else null, width = null,
                         meta = m.genres.take(2).joinToString(" · ")) { state.openDetail(m.id, null) }
                 }
             }
@@ -109,14 +112,14 @@ private fun SeasonPicker(season: Int, year: Int, onClose: () -> Unit, onApply: (
     val years = remember { val cur = Calendar.getInstance().get(Calendar.YEAR); (cur + 1 downTo 1960).toList() }
     Column(Modifier.fillMaxSize().background(AR.background).statusBarsPadding().navigationBarsPadding().clickable(enabled = false) {}.padding(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Scegli stagione", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, modifier = Modifier.weight(1f))
-            IconButton(onClose) { Icon(Icons.Default.Close, "Chiudi") }
+            Text(tr(R.string.choose_season), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, modifier = Modifier.weight(1f))
+            IconButton(onClose) { Icon(Icons.Default.Close, tr(R.string.close)) }
         }
         Row(Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PickerColumn("Stagione", SEASONS.map { it.first }, SEASONS[s].first, Modifier.weight(1f)) { s = SEASONS.indexOfFirst { n -> n.first == it } }
-            PickerColumn("Anno", years.map { "$it" }, "$y", Modifier.weight(1f)) { y = it.toInt() }
+            PickerColumn(tr(R.string.season), seasons().map { it.first }, seasons()[s].first, Modifier.weight(1f)) { s = seasons().indexOfFirst { n -> n.first == it } }
+            PickerColumn(tr(R.string.year), years.map { "$it" }, "$y", Modifier.weight(1f)) { y = it.toInt() }
         }
-        PrimaryButton("Mostra ${SEASONS[s].first} $y", null, Modifier.fillMaxWidth().padding(top = 12.dp)) { onApply(s, y) }
+        PrimaryButton(tr(R.string.show_season, seasons()[s].first, y), null, Modifier.fillMaxWidth().padding(top = 12.dp)) { onApply(s, y) }
     }
 }
 

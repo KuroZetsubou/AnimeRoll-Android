@@ -1,5 +1,7 @@
 package com.kurozetsubou.animeroll.ui.detail
 
+import com.kurozetsubou.animeroll.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +32,7 @@ import com.kurozetsubou.animeroll.ui.components.*
 import com.kurozetsubou.animeroll.ui.theme.AR
 import kotlinx.coroutines.launch
 
-/** "Trova episodi": guided sheet. 1 Fonte, 2 Cerca (or a manual link), 3 Risultati → episodes → Scarica sul NAS. */
+/** "Find episodes": guided sheet. 1 Fonte, 2 Cerca (or a manual link), 3 Risultati → episodes → Scarica on the server. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDownloads: () -> Unit, onDismiss: () -> Unit) {
@@ -53,7 +55,7 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
     LaunchedEffect(Unit) {
         providers = runCatching { api.providers() }.getOrDefault(emptyList()).filter { it.enabled }
         provider = providers.firstOrNull()
-        if (providers.isEmpty()) error = "Nessuna fonte attiva sul NAS."
+        if (providers.isEmpty()) error = tr(R.string.no_active_source)
     }
     LaunchedEffect(provider, searchTick) {
         val p = provider ?: return@LaunchedEffect
@@ -74,39 +76,39 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
             if (sent > 0) {
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Default.CheckCircle, null, tint = AR.accent, modifier = Modifier.size(48.dp))
-                    Text("Inviati $sent download al NAS", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
-                    Text("Li trovi nella coda in Download.", color = AR.textSecondary, fontSize = 14.sp)
-                    PrimaryButton("Vai a Download", null, Modifier.fillMaxWidth()) { onDownloads(); onDismiss() }
-                    SecondaryButton("Chiudi", null, Modifier.fillMaxWidth(), ghost = true) { onDismiss() }
+                    Text(tr(R.string.sent_downloads, sent), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
+                    Text(tr(R.string.find_in_queue), color = AR.textSecondary, fontSize = 14.sp)
+                    PrimaryButton(tr(R.string.go_downloads), null, Modifier.fillMaxWidth()) { onDownloads(); onDismiss() }
+                    SecondaryButton(tr(R.string.close), null, Modifier.fillMaxWidth(), ghost = true) { onDismiss() }
                 }
                 return@Column
             }
-            Text("Trova episodi", fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
+            Text(tr(R.string.find_episodes), fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
             Text(title, fontSize = 13.sp, color = AR.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-            StepLabel(1, "Fonte")
+            StepLabel(1, tr(R.string.source))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 providers.forEach { p -> ArChip(p.name, p == provider) { provider = p } }
             }
             provider?.hint?.let { Text(it, fontSize = 12.sp, color = AR.textSecondary, modifier = Modifier.padding(top = 8.dp)) }
 
             if (manual) {
-                StepLabel(2, "Link o riferimento")
-                Field(link, { link = it }, "https://… o magnet")
+                StepLabel(2, tr(R.string.link_or_ref))
+                Field(link, { link = it }, tr(R.string.link_hint))
                 Spacer(Modifier.height(10.dp))
-                Field(number, { number = it }, "Numero episodio (facoltativo)")
+                Field(number, { number = it }, tr(R.string.episode_number_opt))
             } else {
-                StepLabel(2, "Cerca")
+                StepLabel(2, tr(R.string.search))
                 OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50),
-                    leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text("Titolo da cercare") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(tr(R.string.title_to_search)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { searchTick++ },
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AR.accent, unfocusedBorderColor = AR.hairline,
                         focusedContainerColor = AR.surface, unfocusedContainerColor = AR.surface))
                 val p = picked
                 if (p == null) {
-                    StepLabel(3, "Risultati")
+                    StepLabel(3, tr(R.string.results))
                     if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AR.accent, trackColor = AR.surface)
-                    else if (results.isEmpty()) Text("Nessun risultato.", color = AR.textSecondary, fontSize = 14.sp)
+                    else if (results.isEmpty()) Text(tr(R.string.no_results), color = AR.textSecondary, fontSize = 14.sp)
                     results.forEach { r ->
                         Row(Modifier.fillMaxWidth().clickable {
                             val pr = provider ?: return@clickable
@@ -131,8 +133,8 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                             Text("3", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, color = AR.onAccent)
                         }
                         Text(p.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        Text("Tutti", color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = episodes.map { it.ref }.toSet() }.padding(8.dp))
-                        Text("Nessuno", color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = emptySet() }.padding(8.dp))
+                        Text(tr(R.string.all), color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = episodes.map { it.ref }.toSet() }.padding(8.dp))
+                        Text(tr(R.string.none), color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = emptySet() }.padding(8.dp))
                     }
                     if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AR.accent, trackColor = AR.surface)
                     episodes.forEach { e ->
@@ -147,19 +149,19 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                         }
                         HorizontalDivider(color = AR.hairline)
                     }
-                    TextButton({ picked = null }) { Text("← Risultati", color = AR.textSecondary) }
+                    TextButton({ picked = null }) { Text(tr(R.string.back_results), color = AR.textSecondary) }
                 }
             }
             error?.let { Text(it, color = AR.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
 
             if (!manual && picked != null && provider?.canSubtitles == true && seriesId != null) {
-                SecondaryButton("Aggiorna solo i sottotitoli (ASS)", Icons.Default.ClosedCaption, Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                SecondaryButton(tr(R.string.update_subs_only), Icons.Default.ClosedCaption, Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     val p = provider ?: return@SecondaryButton
                     val ref = picked?.ref ?: return@SecondaryButton
-                    subtitleNote = "Invio…"
+                    subtitleNote = tr(R.string.sending)
                     scope.launch {
                         subtitleNote = runCatching { api.refreshSubtitles(seriesId, p.id, ref) }
-                            .map { r -> "${r.queued} episodi in coda per i sottotitoli" + (if (r.notFound.isEmpty()) "" else " · non trovati su ${p.name}: " + r.notFound.joinToString(", ") { n -> if (n % 1.0 == 0.0) n.toInt().toString() else n.toString() }) + ". Segui l'avanzamento in Download." }
+                            .map { r -> tr(R.string.subs_queued, r.queued, if (r.notFound.isEmpty()) "" else tr(R.string.subs_not_found, p.name, r.notFound.joinToString(", ") { n -> if (n % 1.0 == 0.0) n.toInt().toString() else n.toString() })) }
                             .getOrElse { it.message }
                     }
                 }
@@ -167,7 +169,7 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
             }
 
             val count = if (manual) (if (link.isNotBlank()) 1 else 0) else if (picked != null) selected.size else 0
-            PrimaryButton("Scarica sul NAS ($count)", Icons.Default.Download, Modifier.fillMaxWidth().padding(top = 20.dp), enabled = count > 0) {
+            PrimaryButton(tr(R.string.download_to_server, count), Icons.Default.Download, Modifier.fillMaxWidth().padding(top = 20.dp), enabled = count > 0) {
                 val p = provider ?: return@PrimaryButton
                 scope.launch {
                     if (manual) send(p, listOf(DownloadItem(link.trim(), number.replace(",", ".").toDoubleOrNull())), null)

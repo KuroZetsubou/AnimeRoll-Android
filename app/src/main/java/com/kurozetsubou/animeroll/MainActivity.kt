@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.kurozetsubou.animeroll.ui.AppState
 import com.kurozetsubou.animeroll.ui.MainScaffold
 import com.kurozetsubou.animeroll.ui.login.LoginScreen
+import com.kurozetsubou.animeroll.ui.profiles.ProfilePicker
 import com.kurozetsubou.animeroll.ui.theme.AR
 import com.kurozetsubou.animeroll.ui.theme.AnimeRollTheme
 import com.kurozetsubou.animeroll.User
@@ -35,11 +36,14 @@ import java.io.IOException
 class MainActivity : ComponentActivity() {
     lateinit var api: Api
     lateinit var offline: OfflineStore
-    /** Bumped when the app comes back (e.g. from the AniList sign-in in the browser), to refresh the user. */
+    /** Bumped when the app comes back (e.g. from the AniList/MyAnimeList sign-in in the browser), to refresh the user. */
     val resumeTick = mutableIntStateOf(0)
+
+    override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(L.wrap(base)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.res = resources
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(AR.background.toArgb()), navigationBarStyle = SystemBarStyle.dark(AR.background.toArgb()))
         api = Api(this)
         offline = OfflineStore(applicationContext)
@@ -63,17 +67,24 @@ fun AppRoot(api: Api, offline: OfflineStore, resumeTick: Int) {
 
     LaunchedEffect(Unit) {
         if (api.token != null) {
-            // Away from home the NAS can hang instead of refusing: give up after a few seconds and open offline.
+            // Away from home the server can hang instead of refusing: give up after a few seconds and open offline.
             runCatching { withTimeout(8_000) { api.me() } }
                 .onSuccess { state.user = it; api.cachedUser = it; loggedIn = true }
                 .onFailure { e ->
-                    // NAS unreachable: open with the last user, device downloads still play.
+                    // server unreachable: open with the last user, device downloads still play.
                     if ((e is IOException || e is TimeoutCancellationException) && api.cachedUser != null) { state.user = api.cachedUser; state.isOffline = true; loggedIn = true }
                 }
         }
         checked = true
     }
     LaunchedEffect(resumeTick, loggedIn) { if (loggedIn && resumeTick > 1) state.refreshUser() }
+    // With several profiles on the server, ask "Who's watching?" once per launch.
+    LaunchedEffect(loggedIn) {
+        if (loggedIn && !state.isOffline && !state.profilePicked) {
+            state.profilePicked = true
+            runCatching { api.profiles() }.onSuccess { if (it.size > 1) { state.pickerCancelable = false; state.pickingProfile = true } }
+        }
+    }
 
     when {
         !checked -> LaunchScreen()
@@ -81,11 +92,13 @@ fun AppRoot(api: Api, offline: OfflineStore, resumeTick: Int) {
             val guest = User("00000000-0000-0000-0000-000000000000", "Offline", false)
             state.user = guest; state.isOffline = true; loggedIn = true
         })) { user -> state.user = user; api.cachedUser = user; loggedIn = true }
+        state.pickingProfile -> ProfilePicker(api, onEnter = { state.switchedTo(it) },
+            onCancel = if (state.pickerCancelable) ({ state.pickingProfile = false }) else null)
         else -> MainScaffold(state)
     }
 }
 
-/** Shown at launch while the login is checked with the NAS. */
+/** Shown at launch while the login is checked with the server. */
 @Composable
 fun LaunchScreen() {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -95,7 +108,7 @@ fun LaunchScreen() {
                 Text("Roll", fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, letterSpacing = (-1).sp, color = AR.accent)
             }
             CircularProgressIndicator(color = AR.accent, modifier = Modifier.size(36.dp))
-            Text("Caricamento…", color = AR.textSecondary, fontSize = 16.sp)
+            Text(tr(R.string.loading), color = AR.textSecondary, fontSize = 16.sp)
         }
     }
 }

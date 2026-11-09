@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.components
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -143,7 +146,7 @@ fun ArChip(label: String, selected: Boolean = false, trailing: ImageVector? = nu
     }
 }
 
-/** Pill segmented control (Episodi / Simili, Sul NAS / Su questo dispositivo). */
+/** Pill segmented control (Episodi / Simili, Sul server / Su questo dispositivo). */
 @Composable
 fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val view = LocalView.current
@@ -157,7 +160,7 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
     }
 }
 
-/** Glass search pill ("Cerca nella libreria e su AniList") at the top of Home. */
+/** Glass search pill ("Search the library and AniList") at the top of Home. */
 @Composable
 fun GlassPill(text: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(modifier.fillMaxWidth().height(48.dp).clip(AR.buttonShape)
@@ -206,7 +209,7 @@ fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
 fun PageHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.back)) }
         Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
@@ -218,7 +221,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.WifiOff, null, tint = AR.accent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("NAS non raggiungibile: puoi guardare gli episodi salvati sul dispositivo.", fontSize = 13.sp, color = AR.accent)
+        Text(tr(R.string.offline_banner), fontSize = 13.sp, color = AR.accent)
     }
 }
 

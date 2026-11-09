@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.home
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -73,9 +76,9 @@ fun HomeScreen(state: AppState) {
     LazyColumn(contentPadding = PaddingValues(bottom = 128.dp)) {
         item {
             Column(Modifier.statusBarsPadding().padding(horizontal = AR.side).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                GlassPill("Cerca nella libreria e su AniList", Icons.Default.Search) { state.push(Screen.Search) }
+                GlassPill(tr(R.string.search_pill), Icons.Default.Search) { state.push(Screen.Search) }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArChip("Tutti", selected = g == null) { state.genre = null }
+                    ArChip(tr(R.string.all), selected = g == null) { state.genre = null }
                     allGenres.forEach { ArChip(it, selected = it.equals(g, true)) { state.genre = it } }
                 }
             }
@@ -86,7 +89,7 @@ fun HomeScreen(state: AppState) {
                 Box(Modifier.fillMaxWidth().height(300.dp), Alignment.Center) {
                     if (state.homeError != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.homeError ?: "", color = AR.textSecondary)
-                        TextButton({ state.refresh() }) { Text("Riprova", color = AR.accent) }
+                        TextButton({ state.refresh() }) { Text(tr(R.string.retry), color = AR.accent) }
                     } else CircularProgressIndicator(color = AR.accent)
                 }
             }
@@ -98,34 +101,34 @@ fun HomeScreen(state: AppState) {
 
         val cont = home.continueWatching.filter { it.series.hasGenre(g) }
         if (cont.isNotEmpty()) item(key = "cont") {
-            Shelf("Continua a guardare") { items(cont, key = { it.episode.id }) { ContinueCard(state, it) } }
+            Shelf(tr(R.string.continue_watching)) { items(cont, key = { it.episode.id }) { ContinueCard(state, it) } }
         }
         if (watching.isNotEmpty()) item(key = "watching") {
-            Shelf("Stai guardando su AniList") {
+            Shelf(tr(R.string.watching_on_list)) {
                 items(watching, key = { it.media.id }) { e ->
-                    Poster(e.media.title, e.media.coverUrl, meta = "${e.progress}/${e.media.episodes ?: "?"} episodi") { state.openDetail(e.media.id, null) }
+                    Poster(e.media.title, e.media.coverUrl, meta = tr(R.string.watched_of, e.progress, e.media.episodes?.toString() ?: "?")) { state.openDetail(e.media.id, null) }
                 }
             }
         }
         val planned = state.planning.filter { it.media.hasGenre(g) }
         if (planned.isNotEmpty()) item(key = "planned") {
-            Shelf("Pianificati da vedere") {
+            Shelf(tr(R.string.planned)) {
                 items(planned, key = { it.media.id }) { e ->
-                    Poster(e.media.title, e.media.coverUrl, meta = listOfNotNull(e.media.episodes?.let { "$it episodi" }, e.media.genres.firstOrNull()).joinToString(" · ")) { state.openDetail(e.media.id, null) }
+                    Poster(e.media.title, e.media.coverUrl, meta = listOfNotNull(e.media.episodes?.let { tr(R.string.n_episodes, it) }, e.media.genres.firstOrNull()).joinToString(" · ")) { state.openDetail(e.media.id, null) }
                 }
             }
         }
         val nas = home.recentlyAdded.filter { it.hasGenre(g) }
         if (nas.isNotEmpty()) item(key = "nas") {
-            Shelf("Sul tuo NAS") { items(nas, key = { it.id }) { s -> Poster(s.title, s.posterUrl, "${s.episodeCount} ep", meta = s.year?.toString()) { state.openDetail(s.aniListId, s.id) } } }
+            Shelf(tr(R.string.on_your_server)) { items(nas, key = { it.id }) { s -> Poster(s.title, s.posterUrl, "${s.episodeCount} ep", meta = s.year?.toString()) { state.openDetail(s.aniListId, s.id) } } }
         }
         val seasonal = home.seasonal.filter { it.hasGenre(g) }
         if (seasonal.isNotEmpty()) item(key = "season") {
-            Shelf("Questa stagione") { items(seasonal, key = { it.id }) { m -> Poster(m.title, m.coverUrl, meta = m.genres.firstOrNull()) { state.openDetail(m.id, null) } } }
+            Shelf(tr(R.string.this_season)) { items(seasonal, key = { it.id }) { m -> Poster(m.title, m.coverUrl, meta = m.genres.firstOrNull()) { state.openDetail(m.id, null) } } }
         }
         val top = home.trending.filter { it.hasGenre(g) }.take(10)
         if (top.isNotEmpty()) item(key = "top") {
-            Shelf("Di tendenza") {
+            Shelf(tr(R.string.trending)) {
                 itemsIndexed(top, key = { _, m -> m.id }) { i, m -> RankedPoster(i + 1, m.coverUrl, m.title) { state.openDetail(m.id, null) } }
             }
         }
@@ -171,12 +174,12 @@ private fun HeroCard(state: AppState, m: Media) {
         Box(Modifier.fillMaxSize().background(AR.scrimBottom))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)
             .graphicsLayer { translationX = -tilt.x.dp.toPx() * 0.35f; translationY = -tilt.y.dp.toPx() * 0.35f }) {
-            Badge("In evidenza")
+            Badge(tr(R.string.featured))
             Text(m.title, fontSize = 32.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-            Text(listOfNotNull(m.year?.toString(), m.genres.take(3).joinToString(" · ").ifBlank { null }, m.episodes?.let { "$it episodi" }).joinToString(" · "),
+            Text(listOfNotNull(m.year?.toString(), m.genres.take(3).joinToString(" · ").ifBlank { null }, m.episodes?.let { tr(R.string.n_episodes, it) }).joinToString(" · "),
                 fontSize = 13.sp, color = AR.textSecondary, modifier = Modifier.padding(bottom = 14.dp))
-            PrimaryButton("Scopri", Icons.Outlined.Info, small = true) { state.openDetail(m.id, null) }
+            PrimaryButton(tr(R.string.discover), Icons.Outlined.Info, small = true) { state.openDetail(m.id, null) }
         }
     }
 }
@@ -193,16 +196,16 @@ private fun ContinueCard(state: AppState, c: ContinueItem) {
             }
         }, progress = p) {
             Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)), Alignment.Center) {
-                Icon(Icons.Default.PlayArrow, "Riproduci", tint = Color.White)
+                Icon(Icons.Default.PlayArrow, tr(R.string.play), tint = Color.White)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(top = 8.dp)) {
                 Text(c.series.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Episodio ${c.episode.label}", fontSize = 12.sp, color = AR.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr(R.string.episode_n, c.episode.label), fontSize = 12.sp, color = AR.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton({ state.openDetail(c.series.aniListId, c.series.id) }, Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.Info, "Dettagli", tint = AR.textSecondary)
+                Icon(Icons.Outlined.Info, tr(R.string.details), tint = AR.textSecondary)
             }
         }
     }

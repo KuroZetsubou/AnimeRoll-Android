@@ -84,7 +84,7 @@ class OfflineStore(private val context: Context) {
         subsHttp.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
     }.getOrNull()
 
-    /** Small files, fetched right away next to the video: the episode then plays with subtitles without the NAS. */
+    /** Small files, fetched right away next to the video: the episode then plays with subtitles without the server. */
     suspend fun saveSubtitles(episodeId: Int, tracks: List<Subtitle>) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val saved = mutableListOf<Subtitle>()
         for (t in tracks) {
@@ -104,18 +104,18 @@ class OfflineStore(private val context: Context) {
         save()
     }
 
-    /** "Apri con…": hands the saved file to another player app. */
+    /** "Open with…": hands the saved file to another player app. */
     fun openWith(item: OfflineItem) {
         val uri = dm.getUriForDownloadedFile(item.downloadId) ?: return
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(view, "Apri con…").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(view, tr(R.string.open_with)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
-/** "Apri con…" for an episode on the NAS: the signed stream URL to another app. */
+/** "Open with…" for an episode on the server: the signed stream URL to another app. */
 fun openUrlWith(context: Context, url: String) {
     val view = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), "video/*")
-    context.startActivity(Intent.createChooser(view, "Apri con…").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    context.startActivity(Intent.createChooser(view, tr(R.string.open_with)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 fun Long.fileSize(): String = when {

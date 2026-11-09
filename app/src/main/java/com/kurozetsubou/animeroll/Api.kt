@@ -23,15 +23,25 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 // ---- Models (same JSON as AnimeRoll.Server) ----
-@Serializable data class User(val id: String, val username: String, val aniListConnected: Boolean, val aniListUserName: String? = null, val passkeyCount: Int = 0)
+@Serializable data class User(
+    val id: String, val username: String, val aniListConnected: Boolean, val aniListUserName: String? = null, val passkeyCount: Int = 0,
+    val avatar: Int = 0, val hasPasscode: Boolean = false,
+    /** Active list: "anilist", "mal" or null when none is connected. */
+    val tracker: String? = null, val malConnected: Boolean = false, val malUserName: String? = null,
+) { val hasTracker get() = tracker != null }
+@Serializable data class Profile(val id: String, val name: String, val avatar: Int = 0, val hasPasscode: Boolean = false, val isCurrent: Boolean = false, val isOwner: Boolean = false)
+@Serializable data class TrackerAccount(val configured: Boolean = false, val connected: Boolean = false, val userName: String? = null)
+@Serializable data class TrackerInfo(val active: String? = null, val aniList: TrackerAccount = TrackerAccount(), val mal: TrackerAccount = TrackerAccount())
+/** Hand edit of a list entry: any combination; score 0-10 (0 removes the rating). */
+@Serializable data class EntryUpdate(val status: String? = null, val progress: Int? = null, val score: Int? = null)
 @Serializable data class AuthResponse(val accessToken: String, val user: User)
 @Serializable data class Media(
     val id: Int, val title: String, val titleRomaji: String? = null, val description: String? = null,
     val coverUrl: String? = null, val bannerUrl: String? = null, val episodes: Int? = null, val year: Int? = null,
     val format: String? = null, val genres: List<String> = emptyList(), val averageScore: Int? = null,
-    val status: String? = null, val nextAiringEpisode: Int? = null, val nextAiringAt: Long? = null,
+    val status: String? = null, val nextAiringEpisode: Int? = null, val nextAiringAt: Long? = null, val malId: Int? = null,
 )
-@Serializable data class Entry(val media: Media, val status: String, val progress: Int)
+@Serializable data class Entry(val media: Media, val status: String, val progress: Int, val score: Double? = null)
 @Serializable data class Series(
     val id: Int, val aniListId: Int? = null, val title: String, val description: String? = null,
     val posterUrl: String? = null, val bannerUrl: String? = null, val totalEpisodes: Int? = null, val episodeCount: Int = 0,
@@ -76,7 +86,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
     val canCancel get() = isActive || status == "Paused"
 }
 @Serializable data class QueueSettings(val maxConcurrentDownloads: Int = 3)
-/** Space on the NAS disk (Profilo). */
+/** Space on the server disk (Profile). */
 @Serializable data class StorageInfo(val totalBytes: Long = 0, val freeBytes: Long = 0, val libraryBytes: Long = 0, val reserveBytes: Long = 0) {
     val usedBytes get() = (totalBytes - freeBytes).coerceAtLeast(0)
 }
@@ -110,7 +120,7 @@ class Api(context: Context) {
                 val text = res.body?.string().orEmpty()
                 if (!res.isSuccessful) {
                     val msg = runCatching { json.parseToJsonElement(text).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
-                    throw ApiException(res.code, msg ?: if (res.code == 401) "Credenziali non valide" else "Errore ${res.code}")
+                    throw ApiException(res.code, msg ?: if (res.code == 401) tr(R.string.err_invalid_credentials) else tr(R.string.err_http, res.code))
                 }
                 text
             }
@@ -120,6 +130,8 @@ class Api(context: Context) {
         json.decodeFromString(raw("GET", path, query = query))
     private suspend inline fun <reified B, reified T> send(method: String, path: String, body: B, auth: Boolean = true): T =
         json.decodeFromString(raw(method, path, json.encodeToString(body), auth = auth))
+    private suspend inline fun <reified T> send(method: String, path: String, body: kotlinx.serialization.json.JsonObject): T =
+        json.decodeFromString(raw(method, path, body.toString()))
 
     suspend fun login(u: String, p: String): AuthResponse =
         send<Map<String, String>, AuthResponse>("POST", "api/auth/login", mapOf("username" to u, "password" to p), auth = false).also { token = it.accessToken }
@@ -134,7 +146,7 @@ class Api(context: Context) {
         raw("PUT", "api/library/episodes/$episodeId/progress", json.encodeToString(mapOf("positionSeconds" to pos, "durationSeconds" to dur)))
     }
     suspend fun media(id: Int): Media = get("api/anilist/media/$id")
-    suspend fun entry(id: Int): Entry? = runCatching { get<Entry>("api/anilist/entry/$id") }.getOrNull()
+    suspend fun entry(id: Int): Entry? = runCatching { get<Entry?>("api/tracker/entry/$id") }.getOrNull()
     suspend fun search(q: String): List<Media> = get("api/anilist/search", mapOf("q" to q))
     suspend fun providers(): List<Provider> = get("api/sources")
     suspend fun sourceSearch(source: String, q: String): List<SourceResult> = get("api/sources/$source/search", mapOf("q" to q))
@@ -153,13 +165,13 @@ class Api(context: Context) {
     suspend fun queueSettings(): QueueSettings = get("api/settings/queue")
     suspend fun setQueueSettings(s: QueueSettings): QueueSettings = send("PUT", "api/settings/queue", s)
     suspend fun librarySearch(q: String): List<Series> = get("api/library/series", mapOf("q" to q))
-    /** Deletes an episode (file, subtitles, progress) from the NAS; the series goes with its last episode. */
+    /** Deletes an episode (file, subtitles, progress) from the server; the series goes with its last episode. */
     suspend fun deleteEpisode(id: Int) { raw("DELETE", "api/library/episodes/$id") }
     /** Fixes a series' title, description, images and AniList link, or re-reads them from AniList. */
     suspend fun editSeries(id: Int, edit: SeriesEdit): Series = send("PATCH", "api/library/series/$id", edit)
     /** Fixes the number of one episode and/or flags it as extra content (EX1, not counted on AniList). */
     suspend fun editEpisode(id: Int, number: Double, isExtra: Boolean) { raw("PATCH", "api/library/episodes/$id", """{"number":$number,"isExtra":$isExtra}""") }
-    /** Deletes a whole series from the NAS to free space. */
+    /** Deletes a whole series from the server to free space. */
     suspend fun deleteSeries(id: Int) { raw("DELETE", "api/library/series/$id") }
     suspend fun storage(): StorageInfo = get("api/settings/storage")
     suspend fun repairSeries(id: Int) { raw("POST", "api/library/series/$id/repair") }
@@ -171,7 +183,6 @@ class Api(context: Context) {
     /** "Simili": AniList's own recommendations for a title. */
     /** Seasons before/after, side stories, spin-offs (relation already in Italian). */
     suspend fun relations(id: Int): List<Related> = get("api/anilist/media/$id/relations")
-    suspend fun setAniListProgress(mediaId: Int, progress: Int) { raw("PUT", "api/anilist/entry/$mediaId/progress", """{"progress":$progress}""") }
     /** Moves episodes to another series (by AniList id); numberOffset is added to every episode number. */
     suspend fun moveEpisodes(ids: List<Int>, aniListId: Int, numberOffset: Double): MoveEpisodesResult =
         send("POST", "api/library/episodes/move", MoveEpisodesRequest(ids, aniListId, numberOffset))
@@ -180,8 +191,28 @@ class Api(context: Context) {
     suspend fun browse(season: String, year: Int, genre: String?): List<Media> =
         get("api/anilist/browse", buildMap { put("season", season); put("year", year.toString()); genre?.let { put("genre", it) } })
     suspend fun scanInbox() { raw("POST", "api/library/scan-inbox") }
-    suspend fun aniListList(status: String): List<Entry> = get("api/anilist/list/$status")
-    suspend fun setAniListStatus(mediaId: Int, status: String) { raw("PUT", "api/anilist/entry/$mediaId/status", """{"status":"$status"}""") }
+    /** The profile's list in the active tracker (AniList or MyAnimeList): CURRENT, PLANNING, COMPLETED, PAUSED, DROPPED, REPEATING. */
+    suspend fun trackerList(status: String): List<Entry> = get("api/tracker/list/$status")
+    /** Manual change of status, episodes watched and rating; 409 when no list is connected. */
+    suspend fun saveEntry(mediaId: Int, u: EntryUpdate) { raw("PUT", "api/tracker/entry/$mediaId", json.encodeToString(u)) }
+    suspend fun tracker(): TrackerInfo = get("api/tracker")
+    suspend fun setActiveTracker(provider: String): TrackerInfo = send("PUT", "api/tracker/active", mapOf("provider" to provider))
+    suspend fun malConnectUrl(): String = json.parseToJsonElement(raw("GET", "api/tracker/mal/connect")).jsonObject["url"]!!.jsonPrimitive.content
+    suspend fun malDisconnect() { raw("DELETE", "api/tracker/mal/connect") }
+    // ---- Profiles: one profile = one user on the server ----
+    suspend fun profiles(): List<Profile> = get("api/profiles")
+    suspend fun createProfile(name: String, avatar: Int, passcode: String?): Profile =
+        send("POST", "api/profiles", buildJsonObject { put("name", name); put("avatar", avatar); passcode?.let { put("passcode", it) } })
+    suspend fun updateProfile(id: String, name: String, avatar: Int) { raw("PATCH", "api/profiles/$id", buildJsonObject { put("name", name); put("avatar", avatar) }.toString()) }
+    /** [passcode] null removes it; [current] is required when one is already set (401 if wrong). */
+    suspend fun setPasscode(current: String?, passcode: String?) {
+        raw("PUT", "api/profiles/me/passcode", buildJsonObject { current?.let { put("current", it) }; put("passcode", passcode) }.toString())
+    }
+    /** Switches to a profile; the server answers with that profile's token (403 when the passcode is wrong). */
+    suspend fun enterProfile(id: String, passcode: String?): AuthResponse =
+        json.decodeFromString<AuthResponse>(raw("POST", "api/profiles/$id/enter", buildJsonObject { passcode?.let { put("passcode", it) } }.toString()))
+            .also { token = it.accessToken }
+    suspend fun deleteProfile(id: String, passcode: String? = null) { raw("DELETE", "api/profiles/$id", query = passcode?.let { mapOf("passcode" to it) } ?: emptyMap()) }
     suspend fun aniListConnectUrl(): String = json.parseToJsonElement(raw("GET", "api/anilist/connect")).jsonObject["url"]!!.jsonPrimitive.content
     suspend fun aniListDisconnect() { raw("DELETE", "api/anilist/connect") }
     suspend fun passkeys(): List<PasskeyInfo> = get("api/auth/passkeys")
@@ -192,12 +223,12 @@ class Api(context: Context) {
     suspend fun telegramChannels(): List<TelegramChannel> = get("api/telegram/channels")
     suspend fun saveTelegramChannels(c: List<TelegramChannel>) { raw("PUT", "api/telegram/channels", json.encodeToString(c)) }
 
-    /** Last signed-in user, so the app can open offline (device downloads) when the NAS is unreachable. */
+    /** Last signed-in user, so the app can open offline (device downloads) when the server is unreachable. */
     var cachedUser: User?
         get() = prefs.getString("user", null)?.let { runCatching { json.decodeFromString<User>(it) }.getOrNull() }
         set(v) = prefs.edit().putString("user", v?.let { json.encodeToString(it) }).apply()
 
-    // ---- Passkeys via Credential Manager (needs /.well-known/assetlinks.json on the NAS) ----
+    // ---- Passkeys via Credential Manager (needs /.well-known/assetlinks.json on the server) ----
     suspend fun passkeyLogin(activity: Activity, username: String?): AuthResponse {
         val begin = json.parseToJsonElement(raw("POST", "api/auth/passkeys/login/begin",
             buildJsonObject { username?.let { put("username", it) } }.toString(), auth = false)).jsonObject

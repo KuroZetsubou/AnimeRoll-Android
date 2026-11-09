@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.downloads
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -33,12 +36,12 @@ private val MenuBg = AR.surfaceStrong
 private val Red = AR.danger
 
 private fun statusLabel(s: String) = when (s) {
-    "Queued" -> "In coda"; "Running" -> "In corso"; "PostProcessing" -> "Post-elaborazione"
-    "Completed" -> "Completato"; "Failed" -> "Non riuscito"; "Cancelled" -> "Annullato"; "Paused" -> "In pausa"; else -> s
+    "Queued" -> tr(R.string.dl_queued); "Running" -> tr(R.string.dl_running); "PostProcessing" -> tr(R.string.dl_processing)
+    "Completed" -> tr(R.string.st_completed); "Failed" -> tr(R.string.failed); "Cancelled" -> tr(R.string.dl_cancelled); "Paused" -> tr(R.string.st_paused); else -> s
 }
-private fun priorityLabel(p: Int) = when { p >= 10 -> "Subito"; p > 0 -> "Alta"; p < 0 -> "Bassa"; else -> null }
+private fun priorityLabel(p: Int) = when { p >= 10 -> tr(R.string.prio_now); p > 0 -> tr(R.string.prio_high); p < 0 -> tr(R.string.prio_low); else -> null }
 
-/** Two lists: what the NAS is downloading, and what is saved on this device. */
+/** Two lists: what the server is downloading, and what is saved on this device. */
 @Composable
 fun DownloadsScreen(state: AppState) {
     var scope by rememberSaveable { mutableIntStateOf(if (state.isOffline) 1 else 0) }
@@ -57,18 +60,18 @@ fun DownloadsScreen(state: AppState) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = AR.side, end = 8.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ScreenTitle("Download", Modifier.weight(1f))
+            ScreenTitle(tr(R.string.downloads), Modifier.weight(1f))
             if (scope == 0) Box {
-                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Altro") }
+                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr(R.string.more)) }
                 DropdownMenu(menu, { menu = false }, Modifier.background(MenuBg)) {
-                    DropdownMenuItem({ Text("Metti tutto in pausa") }, { menu = false; act { state.api.pauseAll() } }, leadingIcon = { Icon(Icons.Default.Pause, null) })
-                    DropdownMenuItem({ Text("Riprendi tutto") }, { menu = false; act { state.api.resumeAll() } }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
+                    DropdownMenuItem({ Text(tr(R.string.pause_all)) }, { menu = false; act { state.api.pauseAll() } }, leadingIcon = { Icon(Icons.Default.Pause, null) })
+                    DropdownMenuItem({ Text(tr(R.string.resume_all)) }, { menu = false; act { state.api.resumeAll() } }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
                     HorizontalDivider()
-                    DropdownMenuItem({ Text("Rimuovi i conclusi") }, { menu = false; act { state.api.clearFinished() } }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
+                    DropdownMenuItem({ Text(tr(R.string.clear_finished)) }, { menu = false; act { state.api.clearFinished() } }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
                 }
             }
         }
-        Segmented(listOf("Sul NAS", "Su questo dispositivo"), scope, Modifier.padding(horizontal = AR.side).fillMaxWidth()) { scope = it }
+        Segmented(listOf(tr(R.string.on_server), tr(R.string.on_device)), scope, Modifier.padding(horizontal = AR.side).fillMaxWidth()) { scope = it }
         if (state.isOffline) OfflineBanner(Modifier.padding(horizontal = AR.side).padding(top = 12.dp))
         if (scope == 0) NasList(state, jobs, ::act) else DeviceList(state)
     }
@@ -77,7 +80,7 @@ fun DownloadsScreen(state: AppState) {
 @Composable
 private fun NasList(state: AppState, jobs: List<Job>, act: (suspend () -> Unit) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp)) {
-        if (jobs.isEmpty()) item { EmptyState(Icons.Default.Storage, "Nessun download", "Dalla pagina di un anime tocca “Trova episodi” e mandali al NAS.") }
+        if (jobs.isEmpty()) item { EmptyState(Icons.Default.Storage, tr(R.string.no_downloads), tr(R.string.no_downloads_hint)) }
         items(jobs, key = { it.id }) { JobRow(state, it, act) }
     }
 }
@@ -94,7 +97,7 @@ private fun JobRow(state: AppState, j: Job, act: (suspend () -> Unit) -> Unit) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(j.seriesTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val sub = listOfNotNull(j.episodeNumber?.let { "Episodio ${if (it % 1.0 == 0.0) it.toInt() else it}" }, j.source, if (j.isActive || j.status == "Paused") priorityLabel(j.priority) else null)
+                    val sub = listOfNotNull(j.episodeNumber?.let { tr(R.string.episode_n, if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()) }, j.source, if (j.isActive || j.status == "Paused") priorityLabel(j.priority) else null)
                     Text(sub.joinToString(" · "), fontSize = 12.sp, color = AR.textTertiary)
                 }
                 Text(statusLabel(j.status) + if (j.status == "Running") " ${(j.progress * 100).toInt()}%" else "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = stCol)
@@ -104,30 +107,30 @@ private fun JobRow(state: AppState, j: Job, act: (suspend () -> Unit) -> Unit) {
                     color = if (j.status == "Paused") AR.yellow else AR.accent, trackColor = Color.White.copy(alpha = .16f))
             j.message?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 12.sp, color = if (j.status == "Failed") AR.danger else AR.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             if (j.status != "Completed") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (j.canRetry) PrimaryButton("Riprova", null, small = true) { act { api.retryJob(j.id) } }
-                if (j.canPause) SecondaryButton("Pausa", null, small = true, ghost = true) { act { api.pauseJob(j.id) } }
-                if (j.canResume) PrimaryButton("Riprendi", null, small = true) { act { api.resumeJob(j.id) } }
-                if (j.canCancel) SecondaryButton("Annulla", null, small = true) { act { api.cancelJob(j.id) } }
+                if (j.canRetry) PrimaryButton(tr(R.string.retry), null, small = true) { act { api.retryJob(j.id) } }
+                if (j.canPause) SecondaryButton(tr(R.string.pause), null, small = true, ghost = true) { act { api.pauseJob(j.id) } }
+                if (j.canResume) PrimaryButton(tr(R.string.resume), null, small = true) { act { api.resumeJob(j.id) } }
+                if (j.canCancel) SecondaryButton(tr(R.string.cancel), null, small = true) { act { api.cancelJob(j.id) } }
             }
         }
         // Every queue action in one place.
         DropdownMenu(menu, { menu = false }, Modifier.background(MenuBg)) {
             fun run(b: suspend () -> Unit) { menu = false; act(b) }
-            if (j.status == "Queued" || j.status == "Paused") DropdownMenuItem({ Text("Avvia subito") }, { run { api.startJobNow(j.id) } }, leadingIcon = { Icon(Icons.Default.Bolt, null) })
-            if (j.canPause) DropdownMenuItem({ Text("Metti in pausa") }, { run { api.pauseJob(j.id) } }, leadingIcon = { Icon(Icons.Default.Pause, null) })
-            if (j.canResume) DropdownMenuItem({ Text("Riprendi") }, { run { api.resumeJob(j.id) } }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
+            if (j.status == "Queued" || j.status == "Paused") DropdownMenuItem({ Text(tr(R.string.start_now)) }, { run { api.startJobNow(j.id) } }, leadingIcon = { Icon(Icons.Default.Bolt, null) })
+            if (j.canPause) DropdownMenuItem({ Text(tr(R.string.pause_job)) }, { run { api.pauseJob(j.id) } }, leadingIcon = { Icon(Icons.Default.Pause, null) })
+            if (j.canResume) DropdownMenuItem({ Text(tr(R.string.resume)) }, { run { api.resumeJob(j.id) } }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
             if (j.isActive || j.status == "Paused") {
                 HorizontalDivider()
-                listOf(1 to "Priorità alta", 0 to "Priorità normale", -1 to "Priorità bassa").forEach { (p, l) ->
+                listOf(1 to tr(R.string.prio_high_l), 0 to tr(R.string.prio_normal_l), -1 to tr(R.string.prio_low_l)).forEach { (p, l) ->
                     val cur = j.priority.coerceIn(-1, 1) == p && j.priority < 10
                     DropdownMenuItem({ Text(l, fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal) }, { run { api.setJobPriority(j.id, p) } },
                         leadingIcon = { if (cur) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) })
                 }
                 HorizontalDivider()
             }
-            if (j.canRetry) DropdownMenuItem({ Text("Riprova") }, { run { api.retryJob(j.id) } }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
-            if (j.canCancel) DropdownMenuItem({ Text("Annulla", color = Red) }, { run { api.cancelJob(j.id) } }, leadingIcon = { Icon(Icons.Default.Close, null, tint = Red) })
-            if (!j.canCancel && !j.canRetry && j.status != "Queued") DropdownMenuItem({ Text("Nessuna azione", color = AR.textSecondary) }, { menu = false })
+            if (j.canRetry) DropdownMenuItem({ Text(tr(R.string.retry)) }, { run { api.retryJob(j.id) } }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+            if (j.canCancel) DropdownMenuItem({ Text(tr(R.string.cancel), color = Red) }, { run { api.cancelJob(j.id) } }, leadingIcon = { Icon(Icons.Default.Close, null, tint = Red) })
+            if (!j.canCancel && !j.canRetry && j.status != "Queued") DropdownMenuItem({ Text(tr(R.string.no_action), color = AR.textSecondary) }, { menu = false })
         }
     }
 }
@@ -139,10 +142,10 @@ private fun DeviceList(state: AppState) {
     LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
     val items = off.items.sortedWith(compareBy({ it.series.title }, { it.episode.number }))
     LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp)) {
-        if (items.isEmpty()) item { EmptyState(Icons.Default.PhoneAndroid, "Niente offline", "Tocca la freccia accanto a un episodio per salvarlo sul dispositivo.") }
+        if (items.isEmpty()) item { EmptyState(Icons.Default.PhoneAndroid, tr(R.string.nothing_offline), tr(R.string.nothing_offline_hint)) }
         else item(key = "space") {
             val total = remember(tick / 5) { off.totalBytes() }
-            Text("Spazio usato: ${total.fileSize()} · tieni premuto un episodio per aprirlo in un'altra app.", fontSize = 12.sp,
+            Text(tr(R.string.device_space, total.fileSize()), fontSize = 12.sp,
                 color = AR.textSecondary, modifier = Modifier.padding(horizontal = AR.side).padding(bottom = 8.dp))
         }
         items(items, key = { it.episode.id }) { DeviceRow(state, it, tick) }
@@ -167,16 +170,16 @@ private fun DeviceRow(state: AppState, item: OfflineItem, tick: Int) {
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(item.series.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val info = when {
-                    st.failed -> "Download non riuscito"
-                    !st.done -> "Scaricamento… ${(st.progress * 100).toInt()}%"
-                    else -> "Episodio ${item.episode.label} · ${st.bytes.fileSize()}"
+                    st.failed -> tr(R.string.download_failed)
+                    !st.done -> tr(R.string.downloading_pct, (st.progress * 100).toInt())
+                    else -> tr(R.string.episode_size, item.episode.label, st.bytes.fileSize())
                 }
                 Text(info, fontSize = 12.sp, color = if (st.failed) Red else AR.textSecondary)
             }
         }
         DropdownMenu(menu, { menu = false }, Modifier.background(MenuBg)) {
-            if (st.done) DropdownMenuItem({ Text("Apri con…") }, { menu = false; state.offline.openWith(item) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
-            DropdownMenuItem({ Text("Elimina dal dispositivo", color = Red) }, { menu = false; state.offline.delete(item) },
+            if (st.done) DropdownMenuItem({ Text(tr(R.string.open_with)) }, { menu = false; state.offline.openWith(item) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) })
+            DropdownMenuItem({ Text(tr(R.string.delete_from_device), color = Red) }, { menu = false; state.offline.delete(item) },
                 leadingIcon = { Icon(Icons.Default.Delete, null, tint = Red) })
         }
     }

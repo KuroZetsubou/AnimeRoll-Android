@@ -1,5 +1,8 @@
 package com.kurozetsubou.animeroll.ui.library
 
+import com.kurozetsubou.animeroll.tr
+import com.kurozetsubou.animeroll.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -27,7 +30,7 @@ import com.kurozetsubou.animeroll.ui.components.*
 import com.kurozetsubou.animeroll.ui.theme.AR
 import kotlinx.coroutines.launch
 
-/** Libreria: series on the NAS, filter field and Importa (scans /media/_inbox). */
+/** Libreria: series on the server, filter field and Importa (scans /media/_inbox). */
 @Composable
 fun LibraryScreen(state: AppState) {
     var q by remember { mutableStateOf("") }
@@ -40,10 +43,10 @@ fun LibraryScreen(state: AppState) {
         item(span = { GridItemSpan(3) }) {
             Column(Modifier.statusBarsPadding().padding(top = 16.dp, bottom = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ScreenTitle("Libreria", Modifier.weight(1f))
-                    SecondaryButton("Importa", Icons.Default.FolderOpen, small = true) {
+                    ScreenTitle(tr(R.string.library), Modifier.weight(1f))
+                    SecondaryButton(tr(R.string.import_), Icons.Default.FolderOpen, small = true) {
                         scope.launch {
-                            runCatching { state.api.scanInbox() }.onSuccess { state.toast("Importazione avviata"); kotlinx.coroutines.delay(2500); state.refresh() }
+                            runCatching { state.api.scanInbox() }.onSuccess { state.toast(tr(R.string.import_started)); kotlinx.coroutines.delay(2500); state.refresh() }
                                 .onFailure { state.toast(it.message) }
                         }
                     }
@@ -52,16 +55,16 @@ fun LibraryScreen(state: AppState) {
                     .border(1.dp, AR.hairline, AR.chipShape).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Search, null, tint = AR.textTertiary, modifier = Modifier.size(20.dp))
                     Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        if (q.isEmpty()) Text("Filtra la libreria", color = AR.textTertiary, fontSize = 15.sp)
+                        if (q.isEmpty()) Text(tr(R.string.filter_library), color = AR.textTertiary, fontSize = 15.sp)
                         BasicTextField(q, { q = it }, singleLine = true, cursorBrush = SolidColor(AR.accent),
                             textStyle = TextStyle(color = Color.White, fontSize = 15.sp), modifier = Modifier.fillMaxWidth())
                     }
-                    if (q.isNotEmpty()) Icon(Icons.Default.Close, "Cancella", tint = AR.textTertiary, modifier = Modifier.size(18.dp).clickableNoRipple { q = "" })
+                    if (q.isNotEmpty()) Icon(Icons.Default.Close, tr(R.string.clear), tint = AR.textTertiary, modifier = Modifier.size(18.dp).clickableNoRipple { q = "" })
                 }
             }
         }
         if (list.isEmpty()) item(span = { GridItemSpan(3) }) {
-            EmptyState(Icons.Default.FolderOpen, "Libreria vuota", "Scarica qualcosa sul NAS o metti i file in /media/_inbox e premi Importa")
+            EmptyState(Icons.Default.FolderOpen, tr(R.string.library_empty), tr(R.string.library_empty_hint))
         }
         items(list, key = { it.id }) { s ->
             Poster(s.title, s.posterUrl, width = null, meta = listOfNotNull(s.year?.toString(), "${s.episodeCount}${s.totalEpisodes?.let { "/$it" } ?: ""} ep").joinToString(" · ")) {
