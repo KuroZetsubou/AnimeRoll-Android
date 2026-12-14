@@ -84,6 +84,7 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
     var moving by remember { mutableStateOf<List<Episode>?>(null) }
     var editing by remember { mutableStateOf<Episode?>(null) }
     var editingSeries by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
     var tab by remember(target) { mutableIntStateOf(0) }
     var showStatus by remember { mutableStateOf(false) }
     var similar by remember(target) { mutableStateOf<List<Similar>?>(null) }
@@ -198,6 +199,8 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
                             Spacer(Modifier.width(8.dp))
                             SecondaryButton(tr(R.string.edit_info), Icons.Default.Edit, small = true, ghost = true) { editingSeries = true }
                             Spacer(Modifier.width(8.dp))
+                            SecondaryButton(tr(R.string.episode_names), Icons.Default.Title, small = true, ghost = true) { naming = true }
+                            Spacer(Modifier.width(8.dp))
                             SecondaryButton(tr(R.string.move_series), Icons.Default.SwapHoriz, small = true, ghost = true) { moving = episodes }
                             Spacer(Modifier.width(8.dp))
                             SecondaryButton(tr(R.string.delete_series), Icons.Default.Delete, small = true, ghost = true) { confirmDeleteSeries = true }
@@ -239,6 +242,9 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
             entry = e; if (id !in state.inList) state.inList.add(id); state.refresh()
         }
     }
+    if (naming) series?.let { s ->
+        EpisodeNamesDialog(api, s, title, onDismiss = { naming = false }) { scope.launch { loadEpisodes() } }
+    }
     moving?.let { eps ->
         MoveSheet(api, eps, title, onDismiss = { moving = null }) { newSeriesId ->
             moving = null
@@ -254,12 +260,14 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
     editing?.let { ep ->
         var number by remember(ep.id) { mutableStateOf(ep.label.removePrefix("X")) }
         var extra by remember(ep.id) { mutableStateOf(ep.isExtra) }
+        var name by remember(ep.id) { mutableStateOf(ep.title ?: "") }
         val parsed = number.replace(",", ".").toDoubleOrNull()
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(tr(R.string.edit_number)) },
+            title = { Text(tr(R.string.edit_episode)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text(tr(R.string.episode_name_opt)) }, singleLine = true, shape = AR.cardShape)
                     OutlinedTextField(number, { number = it }, label = { Text(tr(R.string.number)) }, singleLine = true, shape = AR.cardShape,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +282,9 @@ fun DetailSheet(state: AppState, target: DetailTarget, onClose: () -> Unit) {
             confirmButton = { TextButton({
                 val n = parsed ?: return@TextButton
                 editing = null
-                scope.launch { runCatching { api.editEpisode(ep.id, n, extra) }.onSuccess { loadEpisodes() }.onFailure { state.toast(it.message) } }
+                // Send the name only when it was changed: an untouched online name must not become a hand-typed one.
+                val newName = name.trim().takeIf { it != (ep.title ?: "") }
+                scope.launch { runCatching { api.editEpisode(ep.id, n, extra, newName) }.onSuccess { loadEpisodes() }.onFailure { state.toast(it.message) } }
             }, enabled = parsed != null) { Text(tr(R.string.save)) } },
             dismissButton = { TextButton({ editing = null }) { Text(tr(R.string.cancel)) } },
         )

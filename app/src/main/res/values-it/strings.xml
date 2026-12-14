@@ -272,4 +272,12 @@
     <string name="min_n">%d min</string>
     <string name="search_series_title">Cerca il titolo della serie</string>
     <string name="queued">In coda</string>
+    <string name="edit_episode">Modifica episodio</string>
+    <string name="episode_name_opt">Nome (vuoto = automatico)</string>
+    <string name="episode_names">Nomi episodi</string>
+    <string name="episode_names_note">Prende i nomi degli episodi da una fonte online. I nomi scritti da te restano.</string>
+    <string name="from_source">Da %s</string>
+    <string name="which_season">Quale stagione?</string>
+    <string name="names_updated">Nomi aggiornati: %d.</string>
+    <string name="names_missing">Nessun nome trovato per: %s.</string>
 </resources>

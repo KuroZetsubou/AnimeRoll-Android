@@ -55,9 +55,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 @Serializable data class Episode(
     val id: Int, val seriesId: Int, val number: Double, val title: String? = null, val sizeBytes: Long = 0,
     val durationSeconds: Double? = null, val source: String, val positionSeconds: Double? = null, val completed: Boolean = false,
-    val isExtra: Boolean = false,
+    val isExtra: Boolean = false, val titleSource: String? = null,
 ) { /** "5", "5.5", or "X1" for extras (so "E" + label reads "EX1"). */
     val label get() = (if (number % 1.0 == 0.0) number.toInt().toString() else number.toString()).let { if (isExtra) "X$it" else it } }
+/** Answer to "take the episode names from…": when `seasons` is set nothing changed, ask again with one of them. */
+@Serializable data class EpisodeNames(val updated: Int, val missing: List<Double> = emptyList(), val seasons: List<String>? = null)
+@Serializable data class EpisodeNamesRequest(val source: String, val ref: String? = null, val season: String? = null)
+@Serializable data class EpisodeEdit(val number: Double, val isExtra: Boolean, val title: String? = null)
 @Serializable data class ContinueItem(val series: Series, val episode: Episode)
 @Serializable data class Home(
     val continueWatching: List<ContinueItem>, val recentlyAdded: List<Series>, val aniListWatching: List<Entry>,
@@ -173,7 +177,11 @@ class Api(context: Context) {
     /** Fixes a series' title, description, images and AniList link, or re-reads them from AniList. */
     suspend fun editSeries(id: Int, edit: SeriesEdit): Series = send("PATCH", "api/library/series/$id", edit)
     /** Fixes the number of one episode and/or flags it as extra content (EX1, not counted on AniList). */
-    suspend fun editEpisode(id: Int, number: Double, isExtra: Boolean) { raw("PATCH", "api/library/episodes/$id", """{"number":$number,"isExtra":$isExtra}""") }
+    /** `title`: null keeps the name, "" goes back to "Episode N". */
+    suspend fun editEpisode(id: Int, number: Double, isExtra: Boolean, title: String? = null) { raw("PATCH", "api/library/episodes/$id", json.encodeToString(EpisodeEdit(number, isExtra, title))) }
+    /** Names the episodes of a series after "anilist", "mal" or "crunchyroll" (which needs `ref`, the series on Crunchyroll). */
+    suspend fun episodeNames(seriesId: Int, source: String, ref: String? = null, season: String? = null): EpisodeNames =
+        send("POST", "api/library/series/$seriesId/episode-titles", EpisodeNamesRequest(source, ref, season))
     /** Deletes a whole series from the server to free space. */
     suspend fun deleteSeries(id: Int) { raw("DELETE", "api/library/series/$id") }
     suspend fun storage(): StorageInfo = get("api/settings/storage")
