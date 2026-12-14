@@ -270,4 +270,6 @@
     <string name="move_to_title">Move to “%s”</string>
     <string name="server">Server</string>
     <string name="min_n">%d min</string>
+    <string name="search_series_title">Search the series title</string>
+    <string name="queued">Queued</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +33,8 @@ import com.kurozetsubou.animeroll.ui.components.*
 import com.kurozetsubou.animeroll.ui.theme.AR
 import kotlinx.coroutines.launch
 
-/** "Find episodes": guided sheet. 1 Fonte, 2 Cerca (or a manual link), 3 Risultati → episodes → Scarica on the server. */
+/** "Find episodes": guided sheet. 1 Fonte, 2 Cerca (or a manual link), 3 Risultati → episodes → Scarica on the server.
+ *  It stays open after sending, so more can be queued without starting over. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDownloads: () -> Unit, onDismiss: () -> Unit) {
@@ -51,44 +53,64 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
     var link by remember { mutableStateOf("") }
     var number by remember { mutableStateOf("") }
     var subtitleNote by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    var queued by remember { mutableStateOf(emptySet<String>()) }          // "source|ref" already on the server's queue
+    var keywords by remember { mutableStateOf(emptyMap<String, String>()) } // words used last time, by source
+    var typed by remember { mutableStateOf<String?>(null) }
+    var searched by remember { mutableStateOf<String?>(null) }              // words behind the results on screen
 
     LaunchedEffect(Unit) {
+        keywords = runCatching { api.searchKeywords(title, aniListId) }.getOrDefault(emptyMap())
+        queued = runCatching { api.jobs() }.getOrDefault(emptyList())
+            .filter { it.status in setOf("Queued", "Running", "PostProcessing", "Paused") }.map { "${it.source}|${it.sourceRef}" }.toSet()
         providers = runCatching { api.providers() }.getOrDefault(emptyList()).filter { it.enabled }
         provider = providers.firstOrNull()
         if (providers.isEmpty()) error = tr(R.string.no_active_source)
     }
-    LaunchedEffect(provider, searchTick) {
+    fun isQueued(ref: String) = "${provider?.id}|$ref" in queued
+    fun toggle(ref: String) { selected = if (ref in selected) selected - ref else selected + ref }
+    fun chooseProvider(p: Provider) {
+        if (p == provider) return
+        provider = p; selected = emptySet(); subtitleNote = null; error = null
+    }
+    LaunchedEffect(provider) {
         val p = provider ?: return@LaunchedEffect
-        picked = null; episodes = emptyList()
-        if (!p.canSearch) { results = emptyList(); return@LaunchedEffect }
+        query = keywords[p.id] ?: typed ?: title
+        searchTick++
+    }
+    LaunchedEffect(searchTick) {
+        val p = provider ?: return@LaunchedEffect
+        picked = null; episodes = emptyList(); results = emptyList()
+        if (!p.canSearch) return@LaunchedEffect
+        // Sources without episode lists keep the selection: results can be added from several searches.
+        if (p.canListEpisodes) selected = emptySet()
+        searched = query
         searching = true
         results = runCatching { api.sourceSearch(p.id, query) }.onFailure { error = it.message }.getOrDefault(emptyList())
         searching = false
     }
     suspend fun send(p: Provider, items: List<DownloadItem>, alHint: Int?) {
-        runCatching { api.sendToNas(DownloadRequest(p.id, title, aniListId ?: alHint, items)) }
-            .onSuccess { sent = items.size }.onFailure { error = it.message }
+        if (sending || items.isEmpty()) return
+        sending = true; error = null
+        val words = if (p.canSearch) searched else null
+        runCatching { api.sendToNas(DownloadRequest(p.id, title, aniListId ?: alHint, items, words)) }
+            .onSuccess {
+                if (words != null) keywords = keywords + (p.id to words)
+                queued = queued + items.map { "${p.id}|${it.sourceRef}" }
+                sent += items.size; selected = emptySet(); link = ""; number = ""
+            }.onFailure { error = it.message }
+        sending = false
     }
     val manual = provider?.canSearch == false
 
     ModalBottomSheet(onDismiss, containerColor = Color(0xFF15151D).copy(alpha = .98f), shape = AR.sheetShape) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxHeight(0.88f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            if (sent > 0) {
-                Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Default.CheckCircle, null, tint = AR.accent, modifier = Modifier.size(48.dp))
-                    Text(tr(R.string.sent_downloads, sent), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
-                    Text(tr(R.string.find_in_queue), color = AR.textSecondary, fontSize = 14.sp)
-                    PrimaryButton(tr(R.string.go_downloads), null, Modifier.fillMaxWidth()) { onDownloads(); onDismiss() }
-                    SecondaryButton(tr(R.string.close), null, Modifier.fillMaxWidth(), ghost = true) { onDismiss() }
-                }
-                return@Column
-            }
             Text(tr(R.string.find_episodes), fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = AR.display)
             Text(title, fontSize = 13.sp, color = AR.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
             StepLabel(1, tr(R.string.source))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                providers.forEach { p -> ArChip(p.name, p == provider) { provider = p } }
+                providers.forEach { p -> ArChip(p.name, p == provider) { chooseProvider(p) } }
             }
             provider?.hint?.let { Text(it, fontSize = 12.sp, color = AR.textSecondary, modifier = Modifier.padding(top = 8.dp)) }
 
@@ -99,24 +121,32 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                 Field(number, { number = it }, tr(R.string.episode_number_opt))
             } else {
                 StepLabel(2, tr(R.string.search))
-                OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50),
+                OutlinedTextField(query, { query = it; typed = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50),
                     leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(tr(R.string.title_to_search)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { searchTick++ },
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AR.accent, unfocusedBorderColor = AR.hairline,
                         focusedContainerColor = AR.surface, unfocusedContainerColor = AR.surface))
+                if (query != title) {
+                    TextButton({ query = title; typed = title; searchTick++ }) { Text(tr(R.string.search_series_title), color = AR.accent) }
+                }
                 val p = picked
                 if (p == null) {
+                    val multi = provider?.canListEpisodes == false
                     StepLabel(3, tr(R.string.results))
                     if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AR.accent, trackColor = AR.surface)
                     else if (results.isEmpty()) Text(tr(R.string.no_results), color = AR.textSecondary, fontSize = 14.sp)
+                    if (multi && selected.isNotEmpty()) {
+                        TextButton({ selected = emptySet() }) { Text(tr(R.string.none), color = AR.accent) }
+                    }
                     results.forEach { r ->
-                        Row(Modifier.fillMaxWidth().clickable {
+                        if (multi) {
+                            PickRow(r.title, r.subtitle, r.ref in selected, isQueued(r.ref)) { toggle(r.ref) }
+                        } else Row(Modifier.fillMaxWidth().clickable {
                             val pr = provider ?: return@clickable
-                            if (!pr.canListEpisodes) { scope.launch { send(pr, listOf(DownloadItem(r.ref)), null) }; return@clickable }
                             picked = r; searching = true
                             scope.launch {
                                 episodes = runCatching { api.sourceEpisodes(pr.id, r.ref) }.onFailure { error = it.message }.getOrDefault(emptyList())
-                                selected = episodes.map { it.ref }.toSet(); searching = false
+                                selected = episodes.map { it.ref }.filterNot { isQueued(it) }.toSet(); searching = false
                             }
                         }.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -133,23 +163,12 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                             Text("3", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, fontFamily = AR.display, color = AR.onAccent)
                         }
                         Text(p.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                        Text(tr(R.string.all), color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = episodes.map { it.ref }.toSet() }.padding(8.dp))
+                        Text(tr(R.string.all), color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = episodes.map { it.ref }.filterNot { isQueued(it) }.toSet() }.padding(8.dp))
                         Text(tr(R.string.none), color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = emptySet() }.padding(8.dp))
                     }
                     if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AR.accent, trackColor = AR.surface)
-                    episodes.forEach { e ->
-                        val on = e.ref in selected
-                        Row(Modifier.fillMaxWidth().clickable { selected = if (on) selected - e.ref else selected + e.ref }.heightIn(min = 50.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (on) AR.accent else Color.Transparent)
-                                .border(1.5.dp, if (on) AR.accent else AR.borderStrong, RoundedCornerShape(6.dp)), Alignment.Center) {
-                                if (on) Icon(Icons.Default.Check, null, tint = AR.onAccent, modifier = Modifier.size(16.dp))
-                            }
-                            Text(e.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        HorizontalDivider(color = AR.hairline)
-                    }
-                    TextButton({ picked = null }) { Text(tr(R.string.back_results), color = AR.textSecondary) }
+                    episodes.forEach { e -> PickRow(e.title, null, e.ref in selected, isQueued(e.ref)) { toggle(e.ref) } }
+                    TextButton({ picked = null; selected = emptySet() }) { Text(tr(R.string.back_results), color = AR.textSecondary) }
                 }
             }
             error?.let { Text(it, color = AR.danger, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)) }
@@ -168,11 +187,19 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                 subtitleNote?.let { Text(it, color = AR.textSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
 
-            val count = if (manual) (if (link.isNotBlank()) 1 else 0) else if (picked != null) selected.size else 0
-            PrimaryButton(tr(R.string.download_to_server, count), Icons.Default.Download, Modifier.fillMaxWidth().padding(top = 20.dp), enabled = count > 0) {
+            if (sent > 0) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, null, tint = AR.accent, modifier = Modifier.size(20.dp))
+                    Text(tr(R.string.sent_downloads, sent), fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    TextButton({ onDownloads(); onDismiss() }) { Text(tr(R.string.go_downloads), color = AR.accent) }
+                }
+            }
+            val count = if (manual) (if (link.isNotBlank()) 1 else 0) else selected.size
+            PrimaryButton(tr(R.string.download_to_server, count), Icons.Default.Download, Modifier.fillMaxWidth().padding(top = 20.dp), enabled = count > 0 && !sending) {
                 val p = provider ?: return@PrimaryButton
                 scope.launch {
                     if (manual) send(p, listOf(DownloadItem(link.trim(), number.replace(",", ".").toDoubleOrNull())), null)
+                    else if (picked == null) send(p, selected.map { DownloadItem(it) }, null)
                     else {
                         val items = episodes.filter { it.ref in selected }.map { DownloadItem(it.ref, it.number) }
                         send(p, items, episodes.firstOrNull()?.extra?.get("anilistId")?.toIntOrNull())
@@ -181,6 +208,24 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
             }
         }
     }
+}
+
+/** A row with a checkbox; what the server already has in its queue is shown and can't be picked again. */
+@Composable
+private fun PickRow(title: String, detail: String?, selected: Boolean, queued: Boolean, onToggle: () -> Unit) {
+    val on = selected && !queued
+    Row(Modifier.fillMaxWidth().clickable(enabled = !queued, onClick = onToggle).heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(22.dp).alpha(if (queued) 0.4f else 1f).clip(RoundedCornerShape(6.dp)).background(if (on || queued) AR.accent else Color.Transparent)
+            .border(1.5.dp, if (on || queued) AR.accent else AR.borderStrong, RoundedCornerShape(6.dp)), Alignment.Center) {
+            if (on || queued) Icon(Icons.Default.Check, null, tint = AR.onAccent, modifier = Modifier.size(16.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, maxLines = if (detail == null) 1 else 3, overflow = TextOverflow.Ellipsis)
+            detail?.let { Text(it, fontSize = 12.sp, color = AR.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (queued) Text(tr(R.string.queued), fontSize = 12.sp, color = AR.textTertiary)
+    }
+    HorizontalDivider(color = AR.hairline)
 }
 
 @Composable

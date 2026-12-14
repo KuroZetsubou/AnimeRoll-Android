@@ -75,9 +75,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 @Serializable data class SourceResult(val ref: String, val title: String, val posterUrl: String? = null, val subtitle: String? = null, val extra: Map<String, String>? = null)
 @Serializable data class SourceEpisode(val ref: String, val number: Double? = null, val title: String, val extra: Map<String, String>? = null)
 @Serializable data class DownloadItem(val sourceRef: String, val episodeNumber: Double? = null)
-@Serializable data class DownloadRequest(val source: String, val seriesTitle: String, val aniListId: Int?, val items: List<DownloadItem>)
+@Serializable data class DownloadRequest(val source: String, val seriesTitle: String, val aniListId: Int?, val items: List<DownloadItem>, val query: String? = null)
 @Serializable data class Job(val id: String, val source: String, val seriesTitle: String, val episodeNumber: Double? = null, val status: String, val progress: Double, val message: String? = null,
-    val priority: Int = 0, val aniListId: Int? = null, val episodeId: Int? = null, val createdAt: String? = null) {
+    val priority: Int = 0, val aniListId: Int? = null, val episodeId: Int? = null, val createdAt: String? = null, val sourceRef: String = "") {
     val isActive get() = status in setOf("Queued", "Running", "PostProcessing")
     val isRunning get() = status == "Running" || status == "PostProcessing"
     val canPause get() = status == "Queued" || status == "Running"
@@ -150,6 +150,9 @@ class Api(context: Context) {
     suspend fun search(q: String): List<Media> = get("api/anilist/search", mapOf("q" to q))
     suspend fun providers(): List<Provider> = get("api/sources")
     suspend fun sourceSearch(source: String, q: String): List<SourceResult> = get("api/sources/$source/search", mapOf("q" to q))
+    /** Words used last time to download this series, by source id. */
+    suspend fun searchKeywords(title: String, aniListId: Int?): Map<String, String> =
+        get("api/sources/keywords", buildMap { put("title", title); aniListId?.let { put("aniListId", it.toString()) } })
     suspend fun sourceEpisodes(source: String, ref: String): List<SourceEpisode> = get("api/sources/$source/episodes", mapOf("ref" to ref))
     suspend fun sendToNas(req: DownloadRequest) { raw("POST", "api/downloads", json.encodeToString(req)) }
     suspend fun jobs(): List<Job> = get("api/downloads")

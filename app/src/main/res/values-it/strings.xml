@@ -270,4 +270,6 @@
     <string name="move_to_title">Sposta in «%s»</string>
     <string name="server">Server</string>
     <string name="min_n">%d min</string>
+    <string name="search_series_title">Cerca il titolo della serie</string>
+    <string name="queued">In coda</string>
 </resources>
