@@ -78,6 +78,16 @@ fun AppRoot(api: Api, offline: OfflineStore, resumeTick: Int) {
         checked = true
     }
     LaunchedEffect(resumeTick, loggedIn) { if (loggedIn && resumeTick > 1) state.refreshUser() }
+    // Tell once per launch when the app and the server versions do not fit.
+    var compatMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(loggedIn) {
+        if (loggedIn && !state.isOffline) runCatching { api.serverStatus() }.onSuccess { compatMessage = AppCompat.problem(it, api.clientVersion) }
+    }
+    compatMessage?.let { msg ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { compatMessage = null },
+            confirmButton = { androidx.compose.material3.TextButton({ compatMessage = null }) { androidx.compose.material3.Text(tr(R.string.close)) } },
+            title = { androidx.compose.material3.Text(tr(R.string.compat_title)) }, text = { androidx.compose.material3.Text(msg) })
+    }
     // With several profiles on the server, ask "Who's watching?" once per launch.
     LaunchedEffect(loggedIn) {
         if (loggedIn && !state.isOffline && !state.profilePicked) {

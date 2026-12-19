@@ -286,4 +286,8 @@
     <string name="subs_episode_n">Episode %s</string>
     <string name="subs_use_these">Use these subtitles</string>
     <string name="subs_queued_one">Subtitles queued for the chosen episode. Follow progress in Downloads.</string>
+    <string name="compat_title">Version check</string>
+    <string name="compat_app_old">This app (%1$s) is too old for this server, which needs %2$s or later. Update the app.</string>
+    <string name="compat_server_old">This server (%1$s) is too old for this app: update it to %2$s or later.</string>
+    <string name="compat_server_new">This server (%1$s) is newer than this app knows. Some things may not work: check for an app update.</string>
 </resources>

@@ -99,10 +99,35 @@ import okhttp3.RequestBody.Companion.toRequestBody
 @Serializable data class TelegramLogin(val next: String? = null, val loggedIn: Boolean = false)
 @Serializable data class TelegramChannel(val id: Long, val title: String, val username: String? = null, val enabled: Boolean)
 
+@Serializable data class ServerStatus(val version: String? = null, val minClient: String? = null)
+
+/** Which server versions this app was written for: older ones lack features, newer ones may have changed. */
+object AppCompat {
+    const val SERVER_MIN = "0.6.0"
+    const val SERVER_MAX = "0.7.0"
+    /** <0, 0, >0 on the numeric part (pre-release tags are ignored: a nightly of X counts as X). */
+    fun compare(a: String, b: String): Int {
+        fun parts(v: String) = v.substringBefore('-').substringBefore('+').split('.').map { it.toIntOrNull() ?: 0 }
+        val (x, y) = parts(a) to parts(b)
+        for (i in 0 until 3) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d }
+        return 0
+    }
+    /** What is wrong between this app and the server, or null when they fit (or the server does not say). */
+    fun problem(status: ServerStatus, clientVersion: String): String? {
+        val v = status.version ?: return null
+        status.minClient?.let { if (compare(clientVersion, it) < 0) return tr(R.string.compat_app_old, clientVersion, it) }
+        if (compare(v, SERVER_MIN) < 0) return tr(R.string.compat_server_old, v, SERVER_MIN)
+        if (compare(v, SERVER_MAX) > 0) return tr(R.string.compat_server_new, v)
+        return null
+    }
+}
+
 class ApiException(val code: Int, message: String) : Exception(message)
 
 /** OkHttp client for AnimeRoll.Server. Token + server URL are stored in private prefs. */
 class Api(context: Context) {
+    /** This app's version, sent to the server so it can tell which apps would break with an update. */
+    val clientVersion: String = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0.0.0"
     private val prefs = context.getSharedPreferences("animeroll", Context.MODE_PRIVATE)
     private val http = OkHttpClient()
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -120,6 +145,7 @@ class Api(context: Context) {
             val req = Request.Builder().url(url).method(method, body?.toRequestBody("application/json".toMediaType())
                 ?: if (method == "GET") null else ByteArray(0).toRequestBody())
             if (auth) token?.let { req.header("Authorization", "Bearer $it") }
+            req.header("X-Client-Platform", "Android").header("X-Client-Version", clientVersion)
             http.newCall(req.build()).execute().use { res ->
                 val text = res.body?.string().orEmpty()
                 if (!res.isSuccessful) {
@@ -137,6 +163,7 @@ class Api(context: Context) {
     private suspend inline fun <reified T> send(method: String, path: String, body: kotlinx.serialization.json.JsonObject): T =
         json.decodeFromString(raw(method, path, body.toString()))
 
+    suspend fun serverStatus(): ServerStatus = get("api/auth/status")
     suspend fun login(u: String, p: String): AuthResponse =
         send<Map<String, String>, AuthResponse>("POST", "api/auth/login", mapOf("username" to u, "password" to p), auth = false).also { token = it.accessToken }
     suspend fun me(): User = get("api/auth/me")

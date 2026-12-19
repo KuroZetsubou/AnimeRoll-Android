@@ -286,4 +286,8 @@
     <string name="subs_episode_n">Episodio %s</string>
     <string name="subs_use_these">Usa questi sottotitoli</string>
     <string name="subs_queued_one">Sottotitoli in coda per l\'episodio scelto. Segui l\'avanzamento in Download.</string>
+    <string name="compat_title">Controllo versione</string>
+    <string name="compat_app_old">Questa app (%1$s) è troppo vecchia per questo server, che richiede la %2$s o successiva. Aggiorna l\'app.</string>
+    <string name="compat_server_old">Questo server (%1$s) è troppo vecchio per questa app: aggiornalo alla %2$s o successiva.</string>
+    <string name="compat_server_new">Questo server (%1$s) è più recente di quanto questa app conosca. Alcune cose potrebbero non funzionare: controlla se c\'è un aggiornamento dell\'app.</string>
 </resources>
