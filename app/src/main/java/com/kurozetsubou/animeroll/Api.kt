@@ -73,8 +73,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 @Serializable data class Related(val relation: String, val media: Media)
 @Serializable data class MoveEpisodesRequest(val episodeIds: List<Int>, val aniListId: Int, val numberOffset: Double)
 @Serializable data class MoveEpisodesResult(val seriesId: Int)
-@Serializable data class SubtitleRefreshRequest(val source: String, val seriesRef: String)
-@Serializable data class SubtitleRefreshResult(val queued: Int = 0, val notFound: List<Double> = emptyList())
+@Serializable data class SubtitleRefreshRequest(val source: String, val seriesRef: String, val season: String? = null, val episodeId: Int? = null, val episodeRef: String? = null)
+@Serializable data class SubtitleRefreshResult(val queued: Int = 0, val notFound: List<Double> = emptyList(), val seasons: List<String> = emptyList())
 @Serializable data class Provider(val id: String, val name: String, val enabled: Boolean, val canSearch: Boolean, val canListEpisodes: Boolean, val canStream: Boolean, val hint: String? = null, val canSubtitles: Boolean? = null)
 @Serializable data class SourceResult(val ref: String, val title: String, val posterUrl: String? = null, val subtitle: String? = null, val extra: Map<String, String>? = null)
 @Serializable data class SourceEpisode(val ref: String, val number: Double? = null, val title: String, val extra: Map<String, String>? = null)
@@ -186,9 +186,12 @@ class Api(context: Context) {
     suspend fun deleteSeries(id: Int) { raw("DELETE", "api/library/series/$id") }
     suspend fun storage(): StorageInfo = get("api/settings/storage")
     suspend fun repairSeries(id: Int) { raw("POST", "api/library/series/$id/repair") }
-    /** Queues the original (ASS) subtitles from a source for every episode of the series; no video is downloaded. */
-    suspend fun refreshSubtitles(seriesId: Int, source: String, seriesRef: String): SubtitleRefreshResult =
-        send("POST", "api/library/series/$seriesId/subtitles", SubtitleRefreshRequest(source, seriesRef))
+    /** Queues the original (ASS) subtitles from a source; no video is downloaded. For the whole series (with `season` when the
+     *  source has several: otherwise `seasons` comes back and nothing is queued), or for one library episode paired by hand
+     *  with `episodeId` + `episodeRef`. */
+    suspend fun refreshSubtitles(seriesId: Int, source: String, seriesRef: String, season: String? = null,
+                                 episodeId: Int? = null, episodeRef: String? = null): SubtitleRefreshResult =
+        send("POST", "api/library/series/$seriesId/subtitles", SubtitleRefreshRequest(source, seriesRef, season, episodeId, episodeRef))
     suspend fun repairEpisode(id: Int) { raw("POST", "api/library/episodes/$id/repair") }
     suspend fun trending(): List<Media> = get("api/anilist/trending")
     /** "Simili": AniList's own recommendations for a title. */

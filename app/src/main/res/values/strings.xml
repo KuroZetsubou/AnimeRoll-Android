@@ -280,4 +280,10 @@
     <string name="which_season">Which season?</string>
     <string name="names_updated">Names updated: %d.</string>
     <string name="names_missing">No name found for: %s.</string>
+    <string name="subs_pick_season">This source has several seasons: pick the one that matches this series.</string>
+    <string name="subs_single_title">Single episode: apply the subtitles of a source episode to</string>
+    <string name="subs_none">— none —</string>
+    <string name="subs_episode_n">Episode %s</string>
+    <string name="subs_use_these">Use these subtitles</string>
+    <string name="subs_queued_one">Subtitles queued for the chosen episode. Follow progress in Downloads.</string>
 </resources>

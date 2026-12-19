@@ -53,6 +53,10 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
     var link by remember { mutableStateOf("") }
     var number by remember { mutableStateOf("") }
     var subtitleNote by remember { mutableStateOf<String?>(null) }
+    var subSeason by remember { mutableStateOf<String?>(null) }             // season of the source that matches this series
+    var subTarget by remember { mutableStateOf<Int?>(null) }                // library episode that gets one source episode's subtitles
+    var libEpisodes by remember { mutableStateOf(emptyList<Episode>()) }
+    var targetMenu by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var queued by remember { mutableStateOf(emptySet<String>()) }          // "source|ref" already on the server's queue
     var keywords by remember { mutableStateOf(emptyMap<String, String>()) } // words used last time, by source
@@ -143,8 +147,9 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                             PickRow(r.title, r.subtitle, r.ref in selected, isQueued(r.ref)) { toggle(r.ref) }
                         } else Row(Modifier.fillMaxWidth().clickable {
                             val pr = provider ?: return@clickable
-                            picked = r; searching = true
+                            picked = r; searching = true; subSeason = null; subTarget = null; subtitleNote = null
                             scope.launch {
+                                if (seriesId != null && libEpisodes.isEmpty()) libEpisodes = runCatching { api.episodes(seriesId) }.getOrDefault(emptyList()).filterNot { it.isExtra }
                                 episodes = runCatching { api.sourceEpisodes(pr.id, r.ref) }.onFailure { error = it.message }.getOrDefault(emptyList())
                                 selected = episodes.map { it.ref }.filterNot { isQueued(it) }.toSet(); searching = false
                             }
@@ -167,7 +172,35 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                         Text(tr(R.string.none), color = AR.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { selected = emptySet() }.padding(8.dp))
                     }
                     if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AR.accent, trackColor = AR.surface)
-                    episodes.forEach { e -> PickRow(e.title, null, e.ref in selected, isQueued(e.ref)) { toggle(e.ref) } }
+                    val seasons = episodes.mapNotNull { it.extra?.get("season") }.distinct()
+                    val subs = provider?.canSubtitles == true && seriesId != null
+                    if (subs) {
+                        if (seasons.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            seasons.forEach { s -> ArChip(s, selected = s == subSeason) { subSeason = if (s == subSeason) null else s } }
+                        }
+                        Text(tr(R.string.subs_single_title), color = AR.textSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        Box {
+                            ArChip(libEpisodes.firstOrNull { it.id == subTarget }?.let { tr(R.string.subs_episode_n, it.label) } ?: tr(R.string.subs_none), selected = subTarget != null) { targetMenu = true }
+                            DropdownMenu(targetMenu, { targetMenu = false }) {
+                                DropdownMenuItem(text = { Text(tr(R.string.subs_none)) }, onClick = { subTarget = null; targetMenu = false })
+                                libEpisodes.forEach { le -> DropdownMenuItem(text = { Text(tr(R.string.subs_episode_n, le.label)) }, onClick = { subTarget = le.id; targetMenu = false }) }
+                            }
+                        }
+                    }
+                    episodes.filter { !subs || subSeason == null || it.extra?.get("season") == subSeason }.forEach { e ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { PickRow(e.title, null, e.ref in selected, isQueued(e.ref)) { toggle(e.ref) } }
+                            val target = subTarget
+                            if (subs && target != null) IconButton({
+                                val p0 = provider ?: return@IconButton
+                                subtitleNote = tr(R.string.sending)
+                                scope.launch {
+                                    subtitleNote = runCatching { api.refreshSubtitles(seriesId!!, p0.id, p.ref, episodeId = target, episodeRef = e.ref) }
+                                        .map { tr(R.string.subs_queued_one) }.getOrElse { it.message }
+                                }
+                            }) { Icon(Icons.Default.ClosedCaption, tr(R.string.subs_use_these), tint = AR.accent) }
+                        }
+                    }
                     TextButton({ picked = null; selected = emptySet() }) { Text(tr(R.string.back_results), color = AR.textSecondary) }
                 }
             }
@@ -177,9 +210,10 @@ fun SourcesSheet(api: Api, title: String, aniListId: Int?, seriesId: Int?, onDow
                 SecondaryButton(tr(R.string.update_subs_only), Icons.Default.ClosedCaption, Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     val p = provider ?: return@SecondaryButton
                     val ref = picked?.ref ?: return@SecondaryButton
+                    if (episodes.mapNotNull { it.extra?.get("season") }.distinct().size > 1 && subSeason == null) { subtitleNote = tr(R.string.subs_pick_season); return@SecondaryButton }
                     subtitleNote = tr(R.string.sending)
                     scope.launch {
-                        subtitleNote = runCatching { api.refreshSubtitles(seriesId, p.id, ref) }
+                        subtitleNote = runCatching { api.refreshSubtitles(seriesId, p.id, ref, season = subSeason) }
                             .map { r -> tr(R.string.subs_queued, r.queued, if (r.notFound.isEmpty()) "" else tr(R.string.subs_not_found, p.name, r.notFound.joinToString(", ") { n -> if (n % 1.0 == 0.0) n.toInt().toString() else n.toString() })) }
                             .getOrElse { it.message }
                     }

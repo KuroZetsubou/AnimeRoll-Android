@@ -280,4 +280,10 @@
     <string name="which_season">Quale stagione?</string>
     <string name="names_updated">Nomi aggiornati: %d.</string>
     <string name="names_missing">Nessun nome trovato per: %s.</string>
+    <string name="subs_pick_season">Questa fonte ha più stagioni: scegli quella che corrisponde a questa serie.</string>
+    <string name="subs_single_title">Singolo episodio: applica i sottotitoli di un episodio della fonte a</string>
+    <string name="subs_none">— nessuno —</string>
+    <string name="subs_episode_n">Episodio %s</string>
+    <string name="subs_use_these">Usa questi sottotitoli</string>
+    <string name="subs_queued_one">Sottotitoli in coda per l\'episodio scelto. Segui l\'avanzamento in Download.</string>
 </resources>
